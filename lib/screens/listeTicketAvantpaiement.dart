@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import 'package:mvst/config/config.dart';
 import 'package:mvst/mes_services/mesFonctions.dart';
 import 'package:mvst/screens/reservation.dart';
+import 'package:mvst/services/compte_a_rebours.dart';
 import 'package:ticket_material/ticket_material.dart';
 
 class Tickets extends StatefulWidget {
@@ -77,6 +78,14 @@ class _TicketsState extends State<Tickets> {
           ),
           iconTheme: IconThemeData(color: c.homeAccent),
           backgroundColor: c.authButtonDisabled,
+          actions: [
+            // Compte à rebours partagé, démarré sur le choix des places.
+            TempsRestant(
+              couleur: c.homeAccent,
+              taillePolice: 16,
+              margeDroite: 14,
+            ),
+          ],
         ),
         body: SafeArea(
           child: Padding(

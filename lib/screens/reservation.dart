@@ -7,6 +7,7 @@ import 'package:mvst/bloc/event.dart';
 import 'package:mvst/config/config.dart';
 import 'package:mvst/mes_services/mesFonctions.dart';
 import 'package:mvst/services/api_client.dart';
+import 'package:mvst/services/compte_a_rebours.dart';
 
 class Reservation extends StatefulWidget {
   const Reservation({
@@ -320,6 +321,13 @@ class _ReservationState extends State<Reservation> {
 
   Future<void> _confirmerReservation() async {
     if (_isLoading) return;
+    // Temps écoulé : ne rien envoyer, déclencher l'expiration (libère les
+    // places et referme le parcours).
+    final compteARebours = CompteARebours.instance;
+    if (compteARebours.estEcoule) {
+      compteARebours.expirer();
+      return;
+    }
     setState(() => _isLoading = true);
 
     try {
@@ -349,24 +357,40 @@ class _ReservationState extends State<Reservation> {
         timeout: const Duration(seconds: 10),
       );
 
-      if (response.statusCode == 200) {
-        final data = json.decode(response.body);
+      // Le corps est lu même hors 200 : le backend peut y mettre data['code'].
+      Map<String, dynamic>? data;
+      try {
+        final decode = json.decode(response.body);
+        if (decode is Map<String, dynamic>) data = decode;
+      } catch (_) {}
 
-        if (data['success'] == true) {
-          listeDeVerification.clear();
+      if (response.statusCode == 200 && data?['success'] == true) {
+        // Réservation faite : le compte à rebours ne doit plus expirer.
+        compteARebours.arreter();
+        listeDeVerification.clear();
 
+        if (mounted) {
+          final bloc = BlocProvider.of<BlocCompteur>(context);
+          bloc.add(EventInitialise());
+          setState(() => _isNavigating = true);
+          _afficherSucces();
+          Navigator.popUntil(context, (route) => route.isFirst);
+        }
+      } else {
+        final code = data?['code'];
+        if (code == 'places_expirees' && compteARebours.actif) {
+          // Même traitement qu'à zéro : libère, referme, prévient.
+          compteARebours.expirer();
+        } else if (code == 'places_vendues') {
           if (mounted) {
-            final bloc = BlocProvider.of<BlocCompteur>(context);
-            bloc.add(EventInitialise());
-            setState(() => _isNavigating = true);
-            _afficherSucces();
-            Navigator.popUntil(context, (route) => route.isFirst);
+            _afficherErreur(
+              message:
+                  'Une ou plusieurs places viennent d\'être vendues. Merci de choisir d\'autres places.',
+            );
           }
         } else {
           if (mounted) _afficherErreur();
         }
-      } else {
-        if (mounted) _afficherErreur();
       }
     } catch (_) {
       if (mounted) _afficherErreur();
@@ -399,15 +423,20 @@ class _ReservationState extends State<Reservation> {
     );
   }
 
-  void _afficherErreur() {
+  void _afficherErreur({
+    String message = 'La réservation a échoué. Réessayez.',
+  }) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         backgroundColor: Colors.redAccent,
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        content: const Text(
-          'La réservation a échoué. Réessayez.',
-          style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+        content: Text(
+          message,
+          style: const TextStyle(
+            color: Colors.white,
+            fontWeight: FontWeight.w600,
+          ),
         ),
       ),
     );
@@ -449,6 +478,14 @@ class _ReservationState extends State<Reservation> {
               pinned: true,
               backgroundColor: headerBot,
               iconTheme: IconThemeData(color: c.homeAccent),
+              actions: [
+                // Compte à rebours partagé, démarré sur le choix des places.
+                TempsRestant(
+                  couleur: c.homeAccent,
+                  taillePolice: 16,
+                  margeDroite: 14,
+                ),
+              ],
               flexibleSpace: FlexibleSpaceBar(
                 background: Container(
                   decoration: BoxDecoration(color: headerTop),

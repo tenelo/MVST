@@ -16,6 +16,7 @@ import 'package:mvst/mes_services/auth_service.dart';
 import 'package:mvst/models/models.dart';
 import 'package:mvst/screens/listeTicketAvantpaiement.dart';
 import 'package:mvst/services/api_client.dart';
+import 'package:mvst/services/compte_a_rebours.dart';
 import 'package:mvst/services/token_storage.dart';
 
 /// Agrandissement des fauteuils VIP (1.0 = taille d'origine).
@@ -75,8 +76,8 @@ class _ChoixPlacesVipState extends State<ChoixPlacesVip> {
       ? widget.documentId!
       : '${widget.depart}-${widget.destination}_${widget.idDate}_${widget.heure}_h';
 
-  int _seconds = 150;
-  late Timer _timer;
+  // Durée du compte à rebours partagé (choix des places -> Tickets -> récap).
+  static const Duration _dureeSelection = Duration(seconds: 150);
   bool _isLoading = true;
   late io.Socket socket;
 
@@ -90,7 +91,11 @@ class _ChoixPlacesVipState extends State<ChoixPlacesVip> {
   void initState() {
     super.initState();
     _chargerPlacesEtConnecterSocket();
-    startCountdown();
+    CompteARebours.instance.demarrer(
+      duree: _dureeSelection,
+      proprietaire: this,
+      surExpiration: _surExpiration,
+    );
   }
 
   @override
@@ -119,13 +124,14 @@ class _ChoixPlacesVipState extends State<ChoixPlacesVip> {
     socket.offAny();
     socket.disconnect();
     socket.dispose();
-    _timer.cancel();
+    CompteARebours.instance.arreter(proprietaire: this);
     super.dispose();
   }
 
-  // Appelé uniquement quand le timer atteint zéro (expiration de session)
-  void stopCountdown() {
-    _timer.cancel();
+  // Appelé par le compte à rebours partagé quand il atteint zéro, quel que
+  // soit l'écran affiché (choix des places, Tickets ou récapitulatif).
+  void _surExpiration() {
+    if (!mounted) return;
     if (_selectedSeats.isNotEmpty && socket.connected) {
       socket.emit('liberer_places', {
         'depart': widget.depart,
@@ -136,6 +142,9 @@ class _ChoixPlacesVipState extends State<ChoixPlacesVip> {
         'numerosDePlace': _selectedSeats.toList(),
       });
     }
+    // Places déjà libérées : dispose() ne doit pas les libérer une 2e fois.
+    _selectedSeats.clear();
+    _loadingSeats.clear();
     socket.off('places_chargees');
     socket.off('place_prise');
     socket.off('place_liberee');
@@ -144,23 +153,16 @@ class _ChoixPlacesVipState extends State<ChoixPlacesVip> {
     socket.off('liberation_echec');
     socket.offAny();
     socket.disconnect();
-  }
 
-  void startCountdown() {
-    _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
-      if (!mounted) {
-        timer.cancel();
-        return;
-      }
-      setState(() {
-        if (_seconds > 0) {
-          _seconds--;
-        } else {
-          stopCountdown();
-          Navigator.pop(context);
-        }
-      });
-    });
+    // Ferme tout le parcours (dialogues, récapitulatif, Tickets, cet écran)
+    // pour revenir à l'écran d'avant le choix des places.
+    final navigator = Navigator.of(context);
+    final maRoute = ModalRoute.of(context);
+    if (maRoute != null && maRoute.isActive) {
+      navigator.popUntil((route) => route == maRoute);
+      navigator.pop();
+    }
+    afficherDialogueTempsEcoule(navigator.context);
   }
 
   Future<void> _chargerPlacesEtConnecterSocket() async {
@@ -366,6 +368,8 @@ class _ChoixPlacesVipState extends State<ChoixPlacesVip> {
 
   void _naviguerVersTickets(BuildContext context, CompteurState state) {
     if (_selectedSeats.isNotEmpty) {
+      // Laisse au moins 60 s pour Tickets et le récapitulatif.
+      CompteARebours.instance.garantirAuMoins(const Duration(seconds: 60));
       // Le socket reste connecté pendant la navigation
       Navigator.push(
         context,
@@ -478,18 +482,10 @@ class _ChoixPlacesVipState extends State<ChoixPlacesVip> {
           ],
         ),
         actions: [
-          Padding(
-            padding: EdgeInsets.only(right: screenWidth * 0.02),
-            child: Center(
-              child: Text(
-                '$_seconds s',
-                style: TextStyle(
-                  color: _seconds <= 10 ? Colors.red : c.homeAccent,
-                  fontWeight: FontWeight.bold,
-                  fontSize: screenWidth * 0.040,
-                ),
-              ),
-            ),
+          TempsRestant(
+            couleur: c.homeAccent,
+            taillePolice: screenWidth * 0.040,
+            margeDroite: screenWidth * 0.02,
           ),
           BlocBuilder<BlocCompteur, CompteurState>(
             builder: (context, state) {
