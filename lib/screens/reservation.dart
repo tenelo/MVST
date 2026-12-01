@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:mvst/bloc/bloc.dart';
 import 'package:mvst/bloc/event.dart';
@@ -137,40 +137,39 @@ class _ReservationState extends State<Reservation> {
                         ),
                       ),
                       const SizedBox(height: 14),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Flexible(
-                            child: Text(
+                      // Trajet complet : rétrécit si la place manque, jamais coupé par « … ».
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text(
                               widget.depart,
                               style: const TextStyle(
                                 color: Colors.white,
                                 fontSize: 20,
                                 fontWeight: FontWeight.bold,
                               ),
-                              overflow: TextOverflow.ellipsis,
                             ),
-                          ),
-                          const Padding(
-                            padding: EdgeInsets.symmetric(horizontal: 10),
-                            child: Icon(
-                              Icons.arrow_forward_rounded,
-                              color: Colors.white,
-                              size: 20,
+                            const Padding(
+                              padding: EdgeInsets.symmetric(horizontal: 10),
+                              child: Icon(
+                                Icons.arrow_forward_rounded,
+                                color: Colors.white,
+                                size: 20,
+                              ),
                             ),
-                          ),
-                          Flexible(
-                            child: Text(
+                            Text(
                               widget.destination,
                               style: const TextStyle(
                                 color: Colors.white,
                                 fontSize: 20,
                                 fontWeight: FontWeight.bold,
                               ),
-                              overflow: TextOverflow.ellipsis,
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                       const SizedBox(height: 6),
                       Text(
@@ -327,8 +326,8 @@ class _ReservationState extends State<Reservation> {
       final payload = {
         'documentId':
             (widget.documentId != null && widget.documentId!.isNotEmpty)
-                ? widget.documentId!
-                : '${widget.depart}-${widget.destination}_${widget.idDate}_${widget.heure}_h',
+            ? widget.documentId!
+            : '${widget.depart}-${widget.destination}_${widget.idDate}_${widget.heure}_h',
         'idUtilisateur': widget.id,
         'nom': widget.nom,
         'telephone': widget.contact,
@@ -483,32 +482,36 @@ class _ReservationState extends State<Reservation> {
                               ),
                             ),
                           // ── Trajet ─────────────────────────────────────────
-                          Row(
-                            children: [
-                              Text(
-                                widget.depart,
-                                style: TextStyle(
-                                  color: _isVip
-                                      ? const Color(0xFFFFD700)
-                                      : Colors.white,
-                                  fontSize: screenW * 0.055,
-                                  fontWeight: FontWeight.bold,
+                          // Trajet complet : rétrécit si la place manque, jamais coupé par « … ».
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerLeft,
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  widget.depart,
+                                  style: TextStyle(
+                                    color: _isVip
+                                        ? const Color(0xFFFFD700)
+                                        : Colors.white,
+                                    fontSize: screenW * 0.055,
+                                    fontWeight: FontWeight.bold,
+                                  ),
                                 ),
-                              ),
-                              Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 10,
+                                Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                  ),
+                                  child: Icon(
+                                    Icons.arrow_forward_rounded,
+                                    color: _isVip
+                                        ? const Color(0xFFFFD700)
+                                        : Colors.white,
+                                    size: 20,
+                                  ),
                                 ),
-                                child: Icon(
-                                  Icons.arrow_forward_rounded,
-                                  color: _isVip
-                                      ? const Color(0xFFFFD700)
-                                      : Colors.white,
-                                  size: 20,
-                                ),
-                              ),
-                              Flexible(
-                                child: Text(
+                                Text(
                                   widget.destination,
                                   style: TextStyle(
                                     color: _isVip
@@ -517,10 +520,9 @@ class _ReservationState extends State<Reservation> {
                                     fontSize: screenW * 0.055,
                                     fontWeight: FontWeight.bold,
                                   ),
-                                  overflow: TextOverflow.ellipsis,
                                 ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
                           const SizedBox(height: 6),
                           // ── Date · Heure ───────────────────────────────────
