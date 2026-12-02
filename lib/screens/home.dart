@@ -7,7 +7,7 @@ import 'package:mvst/bloc/event.dart';
 import 'package:mvst/authentification/connection.dart';
 import 'package:mvst/mes_services/auth_service.dart';
 import 'package:mvst/profil/profil.dart';
-import 'package:mvst/screens/accueil2.dart';
+import 'package:mvst/screens/accueil.dart';
 import 'package:mvst/screens/annonces_screen.dart';
 import 'package:mvst/screens/conditionsDutilisation.dart';
 import 'package:mvst/screens/design_nuit.dart';
@@ -144,7 +144,7 @@ class _HomeState extends State<Home> with SingleTickerProviderStateMixin {
                   child: TabBarView(
                     controller: _tabController,
                     children: [
-                      const Accueil2(pleinEcran: false),
+                      const Accueil(),
                       _currentUser != null
                           ? MesTickets(idUtilisateur: _currentUser!.uid)
                           : const Login(),

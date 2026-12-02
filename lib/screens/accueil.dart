@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart' hide Config;
@@ -9,15 +10,22 @@ import 'package:mvst/mes_services/mesFonctions.dart';
 import 'package:mvst/models/models.dart';
 import 'package:mvst/screens/carousel.dart';
 import 'package:mvst/screens/commande.dart';
+import 'package:mvst/screens/design_nuit.dart';
 import 'package:mvst/services/api_client.dart';
 
-//const Color _vipGreen = Color(0xFF00D87E);
-//const Color _vipGold = Color(0xFFC8A227);
-const Color _vipGreen = Color(0xFF28C47A);
-const Color _vipGold = Color.fromARGB(255, 243, 206, 85);
+Color get _bleuMvst => Nuit.bleuMvst;
+Color get _bleuClair => Nuit.bleuClair;
+Color get _bleuTexte => Nuit.bleuTexte;
+Color get _jaune => Nuit.jaune;
+Color get _jauneTexte => Nuit.jauneTexte;
+Color get _texte => Nuit.texte;
+Color get _texteDoux => Nuit.texteDoux;
+Color get _etiquette => Nuit.etiquette;
+Color get _surfaceBouton => Nuit.surface;
 
 class Accueil extends StatefulWidget {
   const Accueil({super.key});
+
   @override
   State<Accueil> createState() => _AccueilState();
 }
@@ -35,7 +43,7 @@ class _AccueilState extends State<Accueil> {
   String? _destStd;
   bool _loadingStd = false;
 
-  // 'vip' | 'std' | null  — quelle section est en cours de saisie
+  // 'vip' | 'std' | null — section en cours de saisie
   String? _sectionActive;
   Key _promoKey = UniqueKey();
 
@@ -45,57 +53,47 @@ class _AccueilState extends State<Accueil> {
     _chargerLignes();
   }
 
-  List<String> get _departsVip =>
-      _lignesVip.map((l) => l['depart']!).toSet().toList();
+  // Logique
 
-  List<String> get _departsStd =>
-      _lignesStd.map((l) => l['depart']!).toSet().toList();
+  List<Map<String, String>> _lignes(bool vip) => vip ? _lignesVip : _lignesStd;
 
-  List<String> _destsVip(String? depart) => depart == null
+  List<String> _departs(bool vip) =>
+      _lignes(vip).map((l) => l['depart']!).toSet().toList();
+
+  List<String> _dests(bool vip, String? depart) => depart == null
       ? []
-      : _lignesVip
+      : _lignes(vip)
             .where((l) => l['depart'] == depart)
             .map((l) => l['destination']!)
             .toList();
 
-  List<String> _destsStd(String? depart) => depart == null
-      ? []
-      : _lignesStd
-            .where((l) => l['depart'] == depart)
-            .map((l) => l['destination']!)
-            .toList();
+  String? _depart(bool vip) => vip ? _departVip : _departStd;
+  String? _dest(bool vip) => vip ? _destVip : _destStd;
 
-  // Chargement initial des lignes
   Future<void> _chargerLignes() async {
     if (!mounted) return;
     setState(() => _loadingLignes = true);
     try {
       final res = await ApiClient.instance.get(
         'api_lignes.php?type=all',
-        timeout: const Duration(seconds: 10),
+        timeout: Duration(seconds: 10),
       );
       if (res.statusCode == 200) {
         final data = json.decode(res.body);
         if (data['success'] == true && mounted) {
           final lignes = List<Map<String, dynamic>>.from(data['lignes']);
+          Map<String, String> versLigne(Map<String, dynamic> l) => {
+            'depart': l['depart'].toString(),
+            'destination': l['destination'].toString(),
+          };
           setState(() {
             _lignesStd = lignes
                 .where((l) => l['type'] == 'standard')
-                .map(
-                  (l) => {
-                    'depart': l['depart'].toString(),
-                    'destination': l['destination'].toString(),
-                  },
-                )
+                .map(versLigne)
                 .toList();
             _lignesVip = lignes
                 .where((l) => l['type'] == 'vip')
-                .map(
-                  (l) => {
-                    'depart': l['depart'].toString(),
-                    'destination': l['destination'].toString(),
-                  },
-                )
+                .map(versLigne)
                 .toList();
           });
         }
@@ -104,46 +102,42 @@ class _AccueilState extends State<Accueil> {
     if (mounted) setState(() => _loadingLignes = false);
   }
 
-  // Pull-to-refresh : vide les sélections et la section active
-  Future<void> _rafraichirPromo() async {
+  void _viderSelections() {
+    _departVip = null;
+    _destVip = null;
+    _departStd = null;
+    _destStd = null;
+    _sectionActive = null;
+  }
+
+  Future<void> _rafraichir() async {
     setState(() {
       _promoKey = UniqueKey();
-      _departVip = null;
-      _destVip = null;
-      _departStd = null;
-      _destStd = null;
-      _sectionActive = null;
+      _viderSelections();
     });
   }
 
   void _showRestrictedDialog() {
-    final c = Config.colors;
     showDialog(
       context: context,
       builder: (_) => AlertDialog(
-        backgroundColor: c.homeCardBackground,
+        backgroundColor: _surfaceBouton,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: Row(
           children: [
-            const Icon(Icons.warning_amber_rounded, color: Colors.orange),
-            const SizedBox(width: 8),
-            Text(
-              'Accès restreint',
-              style: TextStyle(
-                color: c.homeTextPrimary,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
+            Icon(Icons.warning_amber_rounded, color: Colors.orange),
+            SizedBox(width: 8),
+            Text('Accès restreint', style: _corps(17, poids: FontWeight.w700)),
           ],
         ),
         content: Text(
           'Votre profil est soumis à une restriction.\nVeuillez contacter l\'administrateur MVST Mobile.',
-          style: TextStyle(color: c.homeTextPrimary.withValues(alpha: 0.8)),
+          style: _corps(14, poids: FontWeight.w400, couleur: _texteDoux),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
-            child: const Text(
+            child: Text(
               'OK',
               style: TextStyle(
                 color: Colors.orange,
@@ -165,7 +159,7 @@ class _AccueilState extends State<Accueil> {
     if (!AuthService.estConnecte()) {
       Navigator.pushReplacement(
         context,
-        MaterialPageRoute(builder: (_) => const Login()),
+        MaterialPageRoute(builder: (_) => Login()),
       );
       return;
     }
@@ -175,7 +169,7 @@ class _AccueilState extends State<Accueil> {
       final userRes = await ApiClient.instance.post(
         'verifierUtilisateur.php',
         body: {'idUtilisateur': uid},
-        timeout: const Duration(seconds: 10),
+        timeout: Duration(seconds: 10),
       );
       if (userRes.statusCode != 200 || !mounted) return;
       final userData = json.decode(userRes.body);
@@ -188,7 +182,7 @@ class _AccueilState extends State<Accueil> {
       final prixRes = await ApiClient.instance.post(
         'getPrixDesTickets.php',
         body: {'type': type},
-        timeout: const Duration(seconds: 10),
+        timeout: Duration(seconds: 10),
       );
       if (prixRes.statusCode != 200 || !mounted) return;
       final prixData = json.decode(prixRes.body);
@@ -216,15 +210,7 @@ class _AccueilState extends State<Accueil> {
           ),
         ),
       ).then((_) {
-        if (mounted) {
-          setState(() {
-            _sectionActive = null;
-            _departVip = null;
-            _destVip = null;
-            _departStd = null;
-            _destStd = null;
-          });
-        }
+        if (mounted) setState(_viderSelections);
       });
     } catch (e) {
       if (mounted) afficherErreur(context, e);
@@ -233,582 +219,690 @@ class _AccueilState extends State<Accueil> {
     }
   }
 
+  // ═══════════════════════ Actions de l'interface ═══════════════════════════
+
+  void _snack(String message) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(message, style: _corps(13, poids: FontWeight.w500)),
+          backgroundColor: _surfaceBouton,
+          behavior: SnackBarBehavior.floating,
+          duration: Duration(seconds: 2),
+        ),
+      );
+  }
+
+  /// Une seule section est active à la fois.
+  void _activer(bool vip) {
+    final section = vip ? 'vip' : 'std';
+    if (_sectionActive != null && _sectionActive != section) {
+      if (vip) {
+        _departStd = null;
+        _destStd = null;
+      } else {
+        _departVip = null;
+        _destVip = null;
+      }
+    }
+    _sectionActive = section;
+  }
+
+  Future<void> _choisirDepart(bool vip) async {
+    if (_loadingLignes) return;
+    final options = _departs(vip);
+    if (options.isEmpty) {
+      _snack(vip ? 'Aucune ligne VIP disponible' : 'Aucune ligne disponible');
+      return;
+    }
+    final choix = await _selecteur(
+      titre: 'Départ',
+      options: options,
+      selection: _depart(vip),
+      accent: vip ? _jaune : _bleuClair,
+    );
+    if (choix == null || !mounted) return;
+    setState(() {
+      _activer(vip);
+      if (vip) {
+        if (_departVip != choix) _destVip = null;
+        _departVip = choix;
+      } else {
+        if (_departStd != choix) _destStd = null;
+        _departStd = choix;
+      }
+    });
+  }
+
+  Future<void> _choisirDestination(bool vip) async {
+    if (_loadingLignes) return;
+    final depart = _depart(vip);
+    if (depart == null) {
+      _snack('Choisissez d\'abord le départ');
+      return;
+    }
+    final choix = await _selecteur(
+      titre: 'Destination',
+      options: _dests(vip, depart),
+      selection: _dest(vip),
+      accent: vip ? _jaune : _bleuClair,
+    );
+    if (choix == null || !mounted) return;
+    setState(() {
+      _activer(vip);
+      if (vip) {
+        _destVip = choix;
+      } else {
+        _destStd = choix;
+      }
+    });
+  }
+
+  /// Inverse départ et destination si la ligne retour existe.
+  void _inverser(bool vip) {
+    final depart = _depart(vip);
+    final dest = _dest(vip);
+    if (depart == null || dest == null) {
+      _snack('Choisissez d\'abord le départ et la destination');
+      return;
+    }
+    if (!_dests(vip, dest).contains(depart)) {
+      _snack('Trajet $dest → $depart indisponible');
+      return;
+    }
+    setState(() {
+      if (vip) {
+        _departVip = dest;
+        _destVip = depart;
+      } else {
+        _departStd = dest;
+        _destStd = depart;
+      }
+    });
+  }
+
+  void _lancerReservation(bool vip) {
+    final depart = _depart(vip);
+    final dest = _dest(vip);
+    if (depart == null || dest == null) {
+      _snack('Choisissez le départ et la destination');
+      return;
+    }
+    _reserver(
+      depart: depart,
+      destination: dest,
+      type: vip ? 'vip' : 'standard',
+      setLoading: (v) => setState(() {
+        if (vip) {
+          _loadingVip = v;
+        } else {
+          _loadingStd = v;
+        }
+      }),
+    );
+  }
+
+  // ═══════════════════════ Styles ═══════════════════════════════════════════
+
+  TextStyle _mono(double taille, Color couleur, {double espacement = 1.5}) =>
+      GoogleFonts.jetBrainsMono(
+        fontSize: taille,
+        fontWeight: FontWeight.w500,
+        letterSpacing: espacement,
+        color: couleur,
+      );
+
+  TextStyle _corps(
+    double taille, {
+    FontWeight poids = FontWeight.w600,
+    Color? couleur,
+  }) => GoogleFonts.inter(
+    fontSize: taille,
+    fontWeight: poids,
+    color: couleur ?? _texte,
+  );
+
+  // ═══════════════════════ Construction ═════════════════════════════════════
+
   @override
   Widget build(BuildContext context) {
-    final c = Config.colors;
-    return Container(
-      color: c.homeBackground,
-      child: RefreshIndicator(
-        color: c.homeButtonPrimary,
-        onRefresh: _rafraichirPromo,
-        child: CustomScrollView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          slivers: [
-            SliverToBoxAdapter(child: PromoStripWidget(key: _promoKey)),
-            SliverToBoxAdapter(child: _buildHeroBand(context)),
-            SliverFillRemaining(
-              hasScrollBody: false,
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  AnimatedOpacity(
-                    opacity: _sectionActive == null || _sectionActive == 'vip'
-                        ? 1.0
-                        : 0.70,
-                    duration: const Duration(milliseconds: 250),
-                    child: _buildVipSection(context),
+    return Scaffold(
+      backgroundColor: Colors.transparent,
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          // Traînée de lumière, reprise du logo.
+          const Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            height: 260,
+            child: IgnorePointer(
+              child: CustomPaint(painter: _TraineeLumierePainter()),
+            ),
+          ),
+          SafeArea(
+            bottom: false,
+            child: RefreshIndicator(
+              color: _jaune,
+              backgroundColor: _surfaceBouton,
+              onRefresh: _rafraichir,
+              child: CustomScrollView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                slivers: [
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(10, 2, 10, 0),
+                    sliver: SliverToBoxAdapter(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          // Carrousel, masqué s'il n'y a aucune annonce.
+                          _banniere(),
+                          const SizedBox(height: 14),
+                          _accroche(),
+                          const SizedBox(height: 14),
+                        ],
+                      ),
+                    ),
                   ),
-                  AnimatedOpacity(
-                    opacity: _sectionActive == null || _sectionActive == 'std'
-                        ? 1.0
-                        : 0.60,
-                    duration: const Duration(milliseconds: 250),
-                    child: _buildStdSection(context),
+                  // Cartes centrées dans l'espace restant.
+                  SliverFillRemaining(
+                    hasScrollBody: false,
+                    child: Padding(
+                      padding: EdgeInsets.fromLTRB(
+                        10,
+                        0,
+                        10,
+                        Nuit.margeBas(context),
+                      ),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          // Les cartes s'agrandissent pour occuper l'espace libre.
+                          Expanded(child: _carte(vip: true)),
+                          const SizedBox(height: 14),
+                          Expanded(child: _carte(vip: false)),
+                        ],
+                      ),
+                    ),
                   ),
                 ],
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
 
-  Widget _buildVipSection(BuildContext context) {
-    // final c = Config.colors;
-    final w = MediaQuery.of(context).size.width;
-    final destsVip = _destsVip(_departVip);
-    final bool canReserve = _departVip != null && _destVip != null;
-    return Container(
-      margin: EdgeInsets.fromLTRB(w * 0.020, w * 0.02, w * 0.020, 0),
-      decoration: BoxDecoration(
-        color: const Color.fromARGB(255, 1, 77, 41).withAlpha(30),
-
-        borderRadius: BorderRadius.circular(w * 0.045),
-        border: Border.all(
-          color: const Color.fromARGB(255, 3, 189, 93),
-          width: 1.5,
-        ),
-      ),
-      padding: EdgeInsets.all(w * 0.020),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
+  Widget _accroche() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+          decoration: BoxDecoration(
+            color: Nuit.sombre
+                ? _bleuClair.withValues(alpha: 0.45)
+                : _bleuMvst.withValues(alpha: 0.30),
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(
+              color: _bleuClair.withValues(alpha: Nuit.sombre ? 1.0 : 0.65),
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
             children: [
               Container(
-                padding: EdgeInsets.symmetric(
-                  horizontal: w * 0.025,
-                  vertical: w * 0.005,
-                ),
+                width: 6,
+                height: 6,
                 decoration: BoxDecoration(
-                  color: const Color.fromARGB(255, 1, 77, 41),
-                  borderRadius: BorderRadius.circular(30),
-                  border: Border.all(color: _vipGold, width: 0.8),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      Icons.airline_seat_recline_extra,
-                      color: _vipGold,
-                      size: w * 0.040,
-                    ),
-                    SizedBox(width: w * 0.015),
-                    Text(
-                      'VIP — Voyages Premium',
-                      style: GoogleFonts.jetBrainsMono(
-                        textStyle: TextStyle(
-                          color: _vipGold,
-                          fontWeight: FontWeight.w700,
-                          fontSize: w * 0.032,
-                          letterSpacing: 0.4,
-                        ),
-                      ),
-                    ),
-                  ],
+                  color: _bleuClair,
+                  shape: BoxShape.circle,
                 ),
               ),
-              const Spacer(),
-              if (!_loadingLignes)
-                Text(
-                  '${_lignesVip.length} lignes',
-                  style: GoogleFonts.jetBrainsMono(
-                    textStyle: TextStyle(
-                      color: Colors.green,
-                      fontSize: w * 0.027,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
+              const SizedBox(width: 6),
+              Text('TRANSPORT INTERURBAIN', style: _mono(10, _bleuTexte)),
             ],
           ),
-          SizedBox(height: w * 0.02),
-          Row(
-            children: [
-              Text(
-                'Voyagez en première classe',
-                style: GoogleFonts.spaceGrotesk(
-                  textStyle: TextStyle(
-                    color: const Color.fromARGB(255, 1, 87, 8),
-                    fontWeight: FontWeight.w900,
-                    height: 1.15,
-                    letterSpacing: -0.8,
-                  ),
-                ),
-              ),
-              const Spacer(),
-              IconButton(
-                onPressed: () => setState(() {
-                  _departVip = null;
-                  _destVip = null;
-                  _sectionActive = null;
-                }),
-                icon: Icon(
-                  Icons.refresh_rounded,
-                  color: Colors.green,
-                  size: w * 0.05,
-                ),
-              ),
-            ],
-          ),
-          SizedBox(height: w * 0.010),
-          if (_loadingLignes)
-            Center(
-              child: Padding(
-                padding: EdgeInsets.symmetric(vertical: w * 0.04),
-                child: CircularProgressIndicator(
-                  color: _vipGold,
-                  strokeWidth: 1,
-                ),
-              ),
-            )
-          else if (_lignesVip.isEmpty)
-            Padding(
-              padding: EdgeInsets.symmetric(vertical: w * 0.04),
-              child: Text(
-                'Aucune ligne VIP disponible',
-                style: TextStyle(
-                  color: _vipGreen.withValues(alpha: 0.5),
-                  fontSize: w * 0.035,
-                ),
-              ),
-            )
-          else ...[
-            Row(
-              children: [
-                Expanded(
-                  child: _buildDropdown(
-                    hint: 'Départ',
-                    value: _departVip,
-                    items: _departsVip,
-                    accentColor: const Color.fromARGB(255, 3, 189, 93),
-                    enabled: _sectionActive == null || _sectionActive == 'vip',
-                    onChanged: (val) => setState(() {
-                      _departVip = val;
-                      _destVip = null;
-                      _sectionActive = val != null ? 'vip' : null;
-                    }),
-                    dark: true,
-                  ),
-                ),
-                SizedBox(width: w * 0.01),
-                Expanded(
-                  child: _buildDropdown(
-                    hint: 'Destination',
-                    value: _destVip,
-                    items: destsVip,
-                    accentColor: const Color.fromARGB(255, 3, 189, 93),
-                    enabled: _sectionActive == 'vip' && _departVip != null,
-                    onChanged: (val) => setState(() => _destVip = val),
-                    dark: true,
-                  ),
-                ),
-              ],
-            ),
-            SizedBox(height: w * 0.02),
-            SizedBox(
-              width: double.infinity,
-              height: w * 0.10,
-              child: ElevatedButton(
-                onPressed: (canReserve && !_loadingVip)
-                    ? () => _reserver(
-                        depart: _departVip!,
-                        destination: _destVip!,
-                        type: 'vip',
-                        setLoading: (v) => setState(() => _loadingVip = v),
-                      )
-                    : null,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color.fromARGB(255, 2, 88, 43),
-                  disabledBackgroundColor: const Color.fromARGB(
-                    255,
-                    65,
-                    165,
-                    99,
-                  ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(w * 0.035),
-                  ),
-                  elevation: 0,
-                ),
-                child: _loadingVip
-                    ? SizedBox(
-                        width: w * 0.055,
-                        height: w * 0.055,
-                        child: const CircularProgressIndicator(
-                          strokeWidth: 2.5,
-                          color: _vipGreen,
-                        ),
-                      )
-                    : Text(
-                        'Réserver VIP',
-                        style: GoogleFonts.spaceGrotesk(
-                          textStyle: TextStyle(
-                            color: Colors.white,
-                            fontWeight: FontWeight.w800,
-                            fontSize: w * 0.038,
-                            letterSpacing: 0.3,
-                          ),
-                        ),
-                      ),
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-
-  Widget _buildStdSection(BuildContext context) {
-    final c = Config.colors;
-    final w = MediaQuery.of(context).size.width;
-    final destsStd = _destsStd(_departStd);
-    final bool canReserve = _departStd != null && _destStd != null;
-    return Container(
-      margin: EdgeInsets.fromLTRB(w * 0.020, w * 0.03, w * 0.020, w * 0.02),
-      decoration: BoxDecoration(
-        // color: c.homeBordurePetiteCarte.withValues(alpha: 0.20),
-        color: c.homeBordurePetiteCarte.withAlpha(20),
-        borderRadius: BorderRadius.circular(w * 0.045),
-        border: Border.all(color: c.homeTabSelected, width: 1.5),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.05),
-            blurRadius: 16,
-            offset: const Offset(0, 5),
-          ),
-        ],
-      ),
-      padding: EdgeInsets.all(w * 0.020),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                padding: EdgeInsets.symmetric(
-                  horizontal: w * 0.025,
-                  vertical: w * 0.005,
-                ),
-                decoration: BoxDecoration(
-                  color: c.homeButtonPrimary.withValues(alpha: 0.10),
-                  borderRadius: BorderRadius.circular(30),
-                  border: Border.all(
-                    color: c.homeButtonPrimary.withValues(alpha: 0.25),
-                    width: 0.8,
-                  ),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      Icons.directions_bus_filled_rounded,
-                      color: c.homeButtonPrimary,
-                      size: w * 0.040,
-                    ),
-                    SizedBox(width: w * 0.015),
-                    Text(
-                      'Voyages Ordinaires',
-                      style: GoogleFonts.jetBrainsMono(
-                        textStyle: TextStyle(
-                          color: c.homeButtonPrimary,
-                          fontWeight: FontWeight.w700,
-                          fontSize: w * 0.032,
-                          letterSpacing: 0.4,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const Spacer(),
-              if (!_loadingLignes)
-                Text(
-                  '${_lignesStd.length} lignes',
-                  style: GoogleFonts.jetBrainsMono(
-                    textStyle: TextStyle(
-                      color: c.homeButtonPrimary.withValues(alpha: 0.7),
-                      fontSize: w * 0.027,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-            ],
-          ),
-          SizedBox(height: w * 0.02),
-          Row(
-            children: [
-              Text(
-                'Votre voyage , notre priorité',
-                style: GoogleFonts.spaceGrotesk(
-                  textStyle: TextStyle(
-                    color: c.homeTextPrimary,
-                    fontWeight: FontWeight.w900,
-                    height: 1.15,
-                    letterSpacing: -0.8,
-                  ),
-                ),
-              ),
-              const Spacer(),
-              IconButton(
-                onPressed: () => setState(() {
-                  _departStd = null;
-                  _destStd = null;
-                  _sectionActive = null;
-                }),
-                icon: Icon(
-                  Icons.refresh_rounded,
-                  color: c.homeTextPrimary.withValues(alpha: 0.7),
-                  size: w * 0.05,
-                ),
-              ),
-            ],
-          ),
-          SizedBox(height: w * 0.010),
-          if (_loadingLignes)
-            Center(
-              child: Padding(
-                padding: EdgeInsets.symmetric(vertical: w * 0.04),
-                child: CircularProgressIndicator(
-                  color: c.homeButtonPrimary,
-                  strokeWidth: 1,
-                ),
-              ),
-            )
-          else if (_lignesStd.isEmpty)
-            Padding(
-              padding: EdgeInsets.symmetric(vertical: w * 0.04),
-              child: Text(
-                'Aucune ligne disponible',
-                style: TextStyle(
-                  color: c.homeTextPrimary.withValues(alpha: 0.5),
-                  fontSize: w * 0.035,
-                ),
-              ),
-            )
-          else ...[
-            Row(
-              children: [
-                Expanded(
-                  child: _buildDropdown(
-                    hint: 'Départ',
-                    value: _departStd,
-                    items: _departsStd,
-                    accentColor: c.homeButtonPrimary,
-                    enabled: _sectionActive == null || _sectionActive == 'std',
-                    onChanged: (val) => setState(() {
-                      _departStd = val;
-                      _destStd = null;
-                      _sectionActive = val != null ? 'std' : null;
-                    }),
-                    dark: false,
-                  ),
-                ),
-                SizedBox(width: w * 0.01),
-                Expanded(
-                  child: _buildDropdown(
-                    hint: 'Destination',
-                    value: _destStd,
-                    items: destsStd,
-                    accentColor: c.homeButtonPrimary,
-                    enabled: _sectionActive == 'std' && _departStd != null,
-                    onChanged: (val) => setState(() => _destStd = val),
-                    dark: false,
-                  ),
-                ),
-              ],
-            ),
-            SizedBox(height: w * 0.02),
-            SizedBox(
-              width: double.infinity,
-              height: w * 0.10,
-              child: ElevatedButton(
-                onPressed: (canReserve && !_loadingStd)
-                    ? () => _reserver(
-                        depart: _departStd!,
-                        destination: _destStd!,
-                        type: 'standard',
-                        setLoading: (v) => setState(() => _loadingStd = v),
-                      )
-                    : null,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: c.homeButtonPrimary,
-                  disabledBackgroundColor: c.homeButtonPrimary.withValues(
-                    alpha: 0.65,
-                  ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(w * 0.035),
-                  ),
-                  elevation: 0,
-                ),
-                child: _loadingStd
-                    ? SizedBox(
-                        width: w * 0.055,
-                        height: w * 0.055,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2.5,
-                          color: c.authAccent,
-                        ),
-                      )
-                    : Text(
-                        'Réserver',
-                        style: GoogleFonts.spaceGrotesk(
-                          textStyle: TextStyle(
-                            color: Colors.white,
-                            fontWeight: FontWeight.w800,
-                            fontSize: w * 0.038,
-                            letterSpacing: 0.3,
-                          ),
-                        ),
-                      ),
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-
-  Widget _buildDropdown({
-    required String hint,
-    required String? value,
-    required List<String> items,
-    required Color accentColor,
-    required void Function(String?) onChanged,
-    bool enabled = true,
-    bool dark = false,
-  }) {
-    final c = Config.colors;
-    final w = MediaQuery.of(context).size.width;
-    final Color bgColor = dark
-        ? Colors.white.withValues(alpha: 0.07)
-        : c.homeBackground;
-    final Color textColor = c.homeTextPrimary;
-    final Color borderColor = enabled
-        ? accentColor.withValues(alpha: 0.50)
-        : (c.homeTextPrimary.withValues(alpha: 0.15));
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
-      decoration: BoxDecoration(
-        color: bgColor,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: borderColor, width: 1),
-      ),
-      child: DropdownButtonHideUnderline(
-        child: DropdownButton<String>(
-          hint: Text(
-            hint,
-            style: TextStyle(
-              color: (c.homeTextPrimary).withValues(alpha: 0.50),
-              fontSize: w * 0.033,
-            ),
-          ),
-          value: value,
-          isExpanded: true,
-          dropdownColor: c.homeCardBackground,
-          icon: Icon(
-            Icons.keyboard_arrow_down_rounded,
-            color: enabled
-                ? accentColor
-                : (c.homeTextPrimary.withValues(alpha: 0.30)),
-          ),
-          style: TextStyle(
-            color: textColor,
-            fontSize: w * 0.035,
-            fontWeight: FontWeight.w600,
-          ),
-          onChanged: enabled ? onChanged : null,
-          items: items
-              .map((e) => DropdownMenuItem(value: e, child: Text(e)))
-              .toList(),
         ),
-      ),
-    );
-  }
-
-  Widget _buildHeroBand(BuildContext context) {
-    final c = Config.colors;
-    final w = MediaQuery.of(context).size.width;
-    return Container(
-      width: double.infinity,
-      color: c.homeButtonPrimary.withValues(alpha: 0.07),
-      padding: EdgeInsets.fromLTRB(w * 0.052, w * 0.010, w * 0.052, w * 0.005),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            padding: EdgeInsets.symmetric(
-              horizontal: w * 0.025,
-              vertical: w * 0.01,
-            ),
-            decoration: BoxDecoration(
-              color: c.homeButtonPrimary.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(30),
-              border: Border.all(
-                color: c.homeButtonPrimary.withValues(alpha: 0.25),
-                width: 0.8,
-              ),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  Icons.directions_bus_filled_rounded,
-                  color: c.homeButtonPrimary,
-                  size: w * 0.033,
-                ),
-                SizedBox(width: w * 0.015),
-                Text(
-                  'MVST — Transport Interurbain',
-                  style: GoogleFonts.jetBrainsMono(
-                    textStyle: TextStyle(
-                      color: c.homeButtonPrimary,
-                      fontWeight: FontWeight.w700,
-                      fontSize: w * 0.028,
-                      letterSpacing: 0.4,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          SizedBox(height: w * 0.01),
-          Text(
+        const SizedBox(height: 8),
+        // Toujours sur une ligne, la police se réduit si besoin.
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text(
             'Où allez-vous aujourd\'hui ?',
-            style: GoogleFonts.spaceGrotesk(
-              textStyle: TextStyle(
-                color: c.homeTextPrimary,
-                fontWeight: FontWeight.w900,
-                fontSize: w * 0.055,
-                height: 1.15,
-                letterSpacing: -0.8,
-              ),
+            maxLines: 1,
+            style: GoogleFonts.sora(
+              fontSize: 24,
+              height: 1.15,
+              fontWeight: FontWeight.w600,
+              letterSpacing: -0.4,
+              color: _texte,
             ),
           ),
-        ],
+        ),
+      ],
+    );
+  }
+
+  // Actualités et offres, masquées s'il n'y en a aucune.
+  Widget _banniere() {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(20),
+      child: PromoStripWidget(
+        key: _promoKey,
+        couleurTitre: Nuit.sombre ? Config.colors.jauneBlanc : Nuit.bleuMvst,
       ),
     );
   }
+
+  // ---------- Cartes VIP / ordinaire ----------
+  Widget _carte({required bool vip}) {
+    final accent = vip ? _jaune : _bleuClair;
+    final depart = _depart(vip);
+    final destination = _dest(vip);
+    final nbLignes = _lignes(vip).length;
+    final enChargement = vip ? _loadingVip : _loadingStd;
+    final section = vip ? 'vip' : 'std';
+    final attenuee = _sectionActive != null && _sectionActive != section;
+
+    return AnimatedOpacity(
+      opacity: attenuee ? 0.65 : 1.0,
+      duration: const Duration(milliseconds: 250),
+      child: Semantics(
+        container: true,
+        label: vip ? 'VIP, voyages premium' : 'Voyages ordinaires',
+        child: Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            // En clair, chaque carte prend la teinte de sa classe.
+            color: Nuit.sombre
+                ? Nuit.carte
+                : (vip ? const Color(0xFFFFF6D8) : const Color(0xFFEAF2FD)),
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(
+              color: vip
+                  ? _jaune.withValues(alpha: Nuit.sombre ? 0.45 : 0.85)
+                  : _bleuClair.withValues(alpha: Nuit.sombre ? 0.30 : 0.40),
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: vip
+                    ? _jaune.withValues(alpha: Nuit.sombre ? 0.10 : 0.22)
+                    : (Nuit.sombre
+                          ? Colors.black.withValues(alpha: 0.35)
+                          : Nuit.bleuMvst.withValues(alpha: 0.14)),
+                blurRadius: 44,
+                offset: const Offset(0, 16),
+              ),
+            ],
+          ),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: vip
+                              ? _jaune.withValues(alpha: 0.16)
+                              : _bleuMvst.withValues(alpha: 0.25),
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(
+                            color: vip
+                                ? _jaune.withValues(alpha: 0.45)
+                                : _bleuClair.withValues(alpha: 0.40),
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              vip
+                                  ? Icons.workspace_premium_outlined
+                                  : Icons.directions_bus_outlined,
+                              size: 15,
+                              color: vip ? _jauneTexte : _bleuTexte,
+                            ),
+                            const SizedBox(width: 6),
+                            Flexible(
+                              child: Text(
+                                vip
+                                    ? 'VIP · Voyages premium'
+                                    : 'Voyages ordinaires',
+                                overflow: TextOverflow.ellipsis,
+                                style: _corps(
+                                  12.5,
+                                  poids: FontWeight.w700,
+                                  couleur: vip ? _jauneTexte : _bleuTexte,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  if (!_loadingLignes)
+                    Text(
+                      '$nbLignes ${nbLignes > 1 ? 'lignes' : 'ligne'}',
+                      style: _mono(
+                        11,
+                        Nuit.sombre ? accent : (vip ? _jauneTexte : _bleuMvst),
+                        espacement: 1,
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      vip
+                          ? 'Voyagez en première classe'
+                          : 'Votre voyage, notre priorité',
+                      style: _corps(
+                        13,
+                        poids: FontWeight.w400,
+                        couleur: _texteDoux,
+                      ),
+                    ),
+                  ),
+                  if (depart != null)
+                    IconButton(
+                      tooltip: 'Effacer',
+                      visualDensity: VisualDensity.compact,
+                      onPressed: () => setState(() {
+                        if (vip) {
+                          _departVip = null;
+                          _destVip = null;
+                        } else {
+                          _departStd = null;
+                          _destStd = null;
+                        }
+                        _sectionActive = null;
+                      }),
+                      icon: Icon(
+                        Icons.refresh_rounded,
+                        size: 20,
+                        color: accent.withValues(alpha: 0.8),
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              Row(
+                children: [
+                  Expanded(
+                    child: _champ('DÉPART', depart, () => _choisirDepart(vip)),
+                  ),
+                  const SizedBox(width: 8),
+                  Semantics(
+                    button: true,
+                    label: 'Inverser départ et destination',
+                    child: Material(
+                      color: _surfaceBouton,
+                      shape: CircleBorder(
+                        side: BorderSide(color: accent.withValues(alpha: 0.45)),
+                      ),
+                      child: InkWell(
+                        customBorder: const CircleBorder(),
+                        onTap: () => _inverser(vip),
+                        child: SizedBox(
+                          width: 44,
+                          height: 44,
+                          child: Icon(
+                            Icons.swap_horiz_rounded,
+                            color: accent,
+                            size: 22,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _champ(
+                      'DESTINATION',
+                      destination,
+                      () => _choisirDestination(vip),
+                      actif: depart != null,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              SizedBox(
+                height: 48,
+                child: ElevatedButton(
+                  onPressed: enChargement
+                      ? null
+                      : () => _lancerReservation(vip),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: vip ? _jaune : _bleuMvst,
+                    foregroundColor: vip
+                        ? const Color(0xFF13120A)
+                        : Colors.white,
+                    disabledBackgroundColor: (vip ? _jaune : _bleuMvst)
+                        .withValues(alpha: 0.6),
+                    elevation: 0,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                  child: enChargement
+                      ? SizedBox(
+                          width: 22,
+                          height: 22,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2.5,
+                            color: vip ? const Color(0xFF13120A) : Colors.white,
+                          ),
+                        )
+                      : Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text(
+                              vip ? 'Réserver VIP' : 'Réserver',
+                              style: GoogleFonts.inter(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            const Icon(Icons.arrow_forward_rounded, size: 19),
+                          ],
+                        ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _champ(
+    String etiquette,
+    String? valeur,
+    VoidCallback onTap, {
+    bool actif = true,
+  }) {
+    return Opacity(
+      opacity: actif ? 1.0 : 0.55,
+      child: Material(
+        color: Nuit.voile(0.04),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: BorderSide(color: Nuit.bordure),
+        ),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: onTap,
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 54),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(etiquette, style: _mono(9, _etiquette)),
+                const SizedBox(height: 2),
+                // Nom de ville en entier, la police se réduit si besoin.
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    valeur ?? 'Sélectionner',
+                    style: _corps(14),
+                    maxLines: 1,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  // ---------- Sélecteur (feuille du bas) ----------
+  Future<String?> _selecteur({
+    required String titre,
+    required List<String> options,
+    required String? selection,
+    required Color accent,
+  }) {
+    return showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: _surfaceBouton,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.of(ctx).size.height * 0.6,
+        ),
+        child: SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const SizedBox(height: 10),
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: Nuit.voile(0.25),
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
+                child: Text(titre.toUpperCase(), style: _mono(11, accent)),
+              ),
+              Flexible(
+                child: ListView.builder(
+                  shrinkWrap: true,
+                  itemCount: options.length,
+                  itemBuilder: (_, i) {
+                    final option = options[i];
+                    final choisi = option == selection;
+                    return ListTile(
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 20,
+                      ),
+                      leading: Icon(
+                        Icons.place_outlined,
+                        color: choisi ? accent : _etiquette,
+                        size: 20,
+                      ),
+                      title: Text(
+                        option,
+                        style: _corps(
+                          15,
+                          poids: choisi ? FontWeight.w700 : FontWeight.w500,
+                          couleur: choisi ? accent : _texte,
+                        ),
+                      ),
+                      trailing: choisi
+                          ? Icon(Icons.check_rounded, color: accent)
+                          : null,
+                      onTap: () => Navigator.pop(ctx, option),
+                    );
+                  },
+                ),
+              ),
+              const SizedBox(height: 8),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ---------- Dessin : traînée de lumière jaune et bleue ----------
+class _TraineeLumierePainter extends CustomPainter {
+  const _TraineeLumierePainter();
+
+  Path _courbe(Size s, double decalage) {
+    final sx = s.width / 390;
+    final sy = s.height / 260;
+    return Path()
+      ..moveTo(-20 * sx, (214 + decalage) * sy)
+      ..cubicTo(
+        90 * sx,
+        (150 + decalage) * sy,
+        210 * sx,
+        (238 + decalage) * sy,
+        410 * sx,
+        (120 + decalage) * sy,
+      );
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.drawPath(
+      _courbe(size, 12),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 6
+        ..color = _jaune.withValues(alpha: 0.18),
+    );
+    canvas.drawPath(
+      _courbe(size, 0),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.6
+        ..color = _jaune.withValues(alpha: 0.55),
+    );
+    canvas.drawPath(
+      _courbe(size, math.min(26.0, size.height * 0.1)),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1
+        ..color = _bleuClair.withValues(alpha: 0.25),
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => true;
 }
