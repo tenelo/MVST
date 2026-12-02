@@ -9,11 +9,7 @@ import 'package:mvst/services/api_client.dart';
 import 'package:socket_io_client_new/socket_io_client_new.dart' as io;
 import 'package:ticket_widget/ticket_widget.dart';
 
-// ══════════════════════════════════════════════════════════════════════════════
-// DESIGN VIP TICKET — OBSIDIENNE & OR
-// Remplace DetailsTickets + TicketData pour les tickets de type "vip"
-// Structure identique à l'original, uniquement les couleurs changent.
-// ══════════════════════════════════════════════════════════════════════════════
+// Ticket VIP, thème obsidienne et or
 
 // ── Palette ───────────────────────────────────────────────────────────────────
 const Color _bg = Color(0xFF0A0A14); // obsidienne
@@ -165,7 +161,11 @@ class _VipDetailsTicketsState extends State<VipDetailsTickets> {
         title: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.star_rounded, color: _gold, size: 16),
+            const Icon(
+              Icons.workspace_premium_outlined,
+              color: _gold,
+              size: 17,
+            ),
             const SizedBox(width: 6),
             const Text(
               'Ticket VIP',
@@ -254,9 +254,7 @@ class _VipDetailsTicketsState extends State<VipDetailsTickets> {
   }
 }
 
-// ══════════════════════════════════════════════════════════════════════════════
-// VipTicketCard — remplace TicketData pour l'affichage VIP
-// ══════════════════════════════════════════════════════════════════════════════
+// Carte de ticket VIP
 class VipTicketCard extends StatelessWidget {
   final String idUtilisateur;
   final String idTicket;
@@ -342,13 +340,24 @@ class VipTicketCard extends StatelessWidget {
                         ),
                         borderRadius: BorderRadius.circular(10),
                       ),
-                      child: const Text(
-                        '★ VIP',
-                        style: TextStyle(
-                          color: Colors.black87,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 10,
-                        ),
+                      child: const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.workspace_premium_outlined,
+                            size: 12,
+                            color: Colors.black87,
+                          ),
+                          SizedBox(width: 3),
+                          Text(
+                            'VIP',
+                            style: TextStyle(
+                              color: Colors.black87,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 10,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                     const SizedBox(width: 8),
@@ -465,7 +474,10 @@ class VipTicketCard extends StatelessWidget {
                 ),
                 const SizedBox(width: 12),
                 Expanded(
-                  child: _InfoCell(label: 'Départ', value: '${formaterHeure(heure)} h'),
+                  child: _InfoCell(
+                    label: 'Départ',
+                    value: '${formaterHeure(heure)} h',
+                  ),
                 ),
               ],
             ),

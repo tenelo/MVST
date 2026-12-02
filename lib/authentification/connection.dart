@@ -168,9 +168,7 @@ class _LoginState extends State<Login> {
           key: 'user_name',
           value: utilisateur['nom']?.toString() ?? '',
         );
-        // Identifiant métier utilisé partout dans l'app (Mes tickets,
-        // Profil, Suggestions...) : l'ex-UID Firebase, renvoyé par Laravel
-        // sous le champ idUtilisateur (distinct de "id", la clé numérique).
+        // Identifiant utilisateur utilisé dans toute l'app (ex-UID Firebase).
         await _storage.write(
           key: 'user_idUtilisateur',
           value: utilisateur['idUtilisateur']?.toString() ?? '',
@@ -407,8 +405,7 @@ class _LoginState extends State<Login> {
   Widget _buildEtapePin(dynamic c, double sw, double sh) {
     return LayoutBuilder(
       builder: (_, constraints) {
-        // h = hauteur réelle disponible (tient compte AppBar, BottomNav, SafeArea)
-        // sh = hauteur totale écran → ne pas l'utiliser ici pour éviter les overflows
+        // On utilise la hauteur disponible (pas sh) pour éviter les débordements.
         final h = constraints.maxHeight;
         return Column(
           children: [

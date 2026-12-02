@@ -1,15 +1,16 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:google_fonts/google_fonts.dart' hide Config;
 import 'package:mvst/bloc/bloc.dart';
 import 'package:mvst/bloc/event.dart';
-import 'package:mvst/config/config.dart';
 import 'package:mvst/authentification/connection.dart';
 import 'package:mvst/mes_services/auth_service.dart';
 import 'package:mvst/profil/profil.dart';
-import 'package:mvst/screens/accueil.dart';
+import 'package:mvst/screens/accueil2.dart';
 import 'package:mvst/screens/annonces_screen.dart';
 import 'package:mvst/screens/conditionsDutilisation.dart';
+import 'package:mvst/screens/design_nuit.dart';
 import 'package:mvst/screens/infos.dart';
 import 'package:mvst/screens/mestickets.dart';
 import 'package:mvst/screens/suggestions.dart';
@@ -49,9 +50,7 @@ class _HomeState extends State<Home> with SingleTickerProviderStateMixin {
     });
     BlocProvider.of<BlocCompteur>(context).add(EventInitialise());
 
-    // Source de vérité : le token/idUtilisateur Laravel (AuthService).
-    // Repli sur la session Firebase tant que le flux PIN (pin_unlock.dart)
-    // et le routage de démarrage (main.dart) n'ont pas migré dessus.
+    // Utilisateur Laravel (AuthService), sinon session Firebase.
     final utilisateurConnecte = AuthService.getUtilisateur();
     if (utilisateurConnecte != null) {
       _currentUser = utilisateurConnecte;
@@ -117,260 +116,155 @@ class _HomeState extends State<Home> with SingleTickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) {
-    final c = Config.colors;
     return Scaffold(
-      backgroundColor: c.homeBackground,
-      appBar: _buildAppBar(context),
+      backgroundColor: Nuit.fond,
+      extendBody: true,
       drawer: _buildDrawer(context),
-      body: TabBarView(
-        controller: _tabController,
+      body: Stack(
+        fit: StackFit.expand,
         children: [
-          const Accueil(),
-          _currentUser != null
-              ? MesTickets(idUtilisateur: _currentUser!.uid)
-              : const Login(),
-          _currentUser != null
-              ? TableauDeTickets(idUtilisateur: _currentUser!.uid)
-              : const Login(),
-          Informations(),
-        ],
-      ),
-      bottomNavigationBar: _buildBottomNav(context),
-    );
-  }
-
-  // ── AppBar ───────────────────────────────────────────────────────────────
-  PreferredSizeWidget _buildAppBar(BuildContext context) {
-    final c = Config.colors;
-    return AppBar(
-      backgroundColor: c.authButtonDisabled,
-      elevation: 0,
-      scrolledUnderElevation: 0,
-      leading: Builder(
-        builder: (ctx) => IconButton(
-          icon: Icon(Icons.menu_rounded, color: c.homeAccent),
-          onPressed: () => Scaffold.of(ctx).openDrawer(),
-        ),
-      ),
-      title: Text(
-        'MVST',
-        style: TextStyle(
-          color: c.homeBandeauBorder,
-          fontFamily: 'Lobster',
-          letterSpacing: 0.5,
-        ),
-      ),
-      centerTitle: true,
-      actions: [
-        Padding(
-          padding: const EdgeInsets.only(right: 14),
-          child: GestureDetector(
-            onTap: () {
-              if (AuthService.estConnecte()) {
-                final u = AuthService.getUtilisateur()!;
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => Profil(
-                      idUtilisateur: u.uid,
-                      userProfil: u.displayName ?? '',
+          const LueurNuit(),
+          SafeArea(
+            bottom: false,
+            child: Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+                  child: Builder(
+                    builder: (ctx) => EnteteNuit(
+                      initiales: _currentUser != null ? _initiales() : '',
+                      onMenu: () => Scaffold.of(ctx).openDrawer(),
+                      onProfil: _ouvrirProfil,
                     ),
                   ),
-                );
-              } else {
-                AuthService.afficherSnackNonConnecte(context);
-              }
-            },
-            child: Container(
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: c.homeAccent.withValues(alpha: 0.70),
-                  width: 1.0,
                 ),
-              ),
-              child: CircleAvatar(
-                radius: 17,
-                backgroundColor: c.homeBandeauBorder.withValues(alpha: 0.20),
-                child: _currentUser != null
-                    ? Text(
-                        _initiales(),
-                        style: TextStyle(
-                          fontFamily: 'Lobster',
-                          color: c.couleurInitiales,
-                          fontWeight: FontWeight.bold,
-                          letterSpacing: 1.0,
-                        ),
-                      )
-                    : Icon(
-                        Icons.person_outline,
-                        color: c.homeButtonPrimary,
-                        size: 19,
-                      ),
-              ),
+                // Trait de séparation sous l'en-tête, jaune des initiales.
+                Container(height: 0.5, color: Nuit.jaune),
+                Expanded(
+                  child: TabBarView(
+                    controller: _tabController,
+                    children: [
+                      const Accueil2(pleinEcran: false),
+                      _currentUser != null
+                          ? MesTickets(idUtilisateur: _currentUser!.uid)
+                          : const Login(),
+                      _currentUser != null
+                          ? TableauDeTickets(idUtilisateur: _currentUser!.uid)
+                          : const Login(),
+                      Informations(),
+                    ],
+                  ),
+                ),
+              ],
             ),
           ),
-        ),
-      ],
-      bottom: PreferredSize(
-        preferredSize: const Size.fromHeight(1),
-        child: Divider(
-          height: 1,
-          thickness: 1,
-          color: c.homeTextPrimary.withValues(alpha: 0.07),
+        ],
+      ),
+      bottomNavigationBar: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(8, 0, 8, 6),
+          child: NavigationNuit(
+            actif: _tabController.index,
+            onTap: (i) => _tabController.animateTo(i),
+          ),
         ),
       ),
     );
   }
 
-  // ── Bottom nav ────────────────────────────────────────────────────────────
-  Widget _buildBottomNav(BuildContext context) {
-    final c = Config.colors;
-    final double fontSize = MediaQuery.of(context).size.width * 0.027;
-
-    return BottomAppBar(
-      color: c.homeCardBackground,
-      elevation: 0,
-      padding: EdgeInsets.zero,
-      height: 55,
-      child: Container(
-        decoration: BoxDecoration(
-          border: Border(
-            top: BorderSide(
-              color: c.authButtonDisabled.withValues(alpha: 0.08),
-              width: 1,
-            ),
-          ),
+  void _ouvrirProfil() {
+    if (AuthService.estConnecte()) {
+      final u = AuthService.getUtilisateur()!;
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) =>
+              Profil(idUtilisateur: u.uid, userProfil: u.displayName ?? ''),
         ),
-        child: Center(
-          child: TabBar(
-            isScrollable: true,
-            tabAlignment: TabAlignment.center,
-            controller: _tabController,
-            labelStyle: TextStyle(
-              fontSize: fontSize,
-              fontWeight: FontWeight.w700,
-            ),
-            unselectedLabelStyle: TextStyle(
-              fontSize: fontSize,
-              fontWeight: FontWeight.w400,
-            ),
-            labelColor: c.homeTabSelected,
-            unselectedLabelColor: c.homeTabUnselected,
-            indicatorSize: TabBarIndicatorSize.tab,
-            indicator: BoxDecoration(
-              border: Border(
-                top: BorderSide(color: c.homeButtonPrimary, width: 2.5),
-              ),
-            ),
-            dividerColor: Colors.transparent,
-            tabs: [
-              Tab(
-                icon: Icon(
-                  _tabController.index == 0
-                      ? Icons.home_rounded
-                      : Icons.home_outlined,
-                  size: 22,
-                  color: _tabController.index == 0
-                      ? c.homeTabSelected
-                      : c.homeTabUnselected,
-                ),
-                text: 'Accueil',
-              ),
-              Tab(
-                icon: Icon(
-                  _tabController.index == 1
-                      ? Icons.receipt_rounded
-                      : Icons.receipt_outlined,
-                  size: 22,
-                  color: _tabController.index == 1
-                      ? c.homeTabSelected
-                      : c.homeTabUnselected,
-                ),
-                text: 'Tickets',
-              ),
-              Tab(
-                icon: Icon(
-                  _tabController.index == 2
-                      ? Icons.history_rounded
-                      : Icons.history_outlined,
-                  size: 22,
-                  color: _tabController.index == 2
-                      ? c.homeTabSelected
-                      : c.homeTabUnselected,
-                ),
-                text: 'Historique',
-              ),
-              Tab(
-                icon: Icon(
-                  _tabController.index == 3
-                      ? Icons.info_rounded
-                      : Icons.info_outlined,
-                  size: 22,
-                  color: _tabController.index == 3
-                      ? c.homeTabSelected
-                      : c.homeTabUnselected,
-                ),
-                text: 'Infos',
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
+      );
+    } else {
+      AuthService.afficherSnackNonConnecte(context);
+    }
   }
 
   // ── Drawer ────────────────────────────────────────────────────────────────
   Widget _buildDrawer(BuildContext context) {
-    final c = Config.colors;
     return Drawer(
-      backgroundColor: c.authButtonDisabled,
+      backgroundColor: Nuit.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.horizontal(right: Radius.circular(24)),
+      ),
       child: Column(
         children: [
           Expanded(
             child: ListView(
               padding: EdgeInsets.zero,
               children: [
-                DrawerHeader(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [c.homeHeaderTop, c.homeHeaderBottom],
-                    ),
+                Container(
+                  padding: EdgeInsets.fromLTRB(
+                    20,
+                    MediaQuery.paddingOf(context).top + 28,
+                    20,
+                    24,
                   ),
-                  child: Center(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Container(
-                          width: 90,
-                          height: 90,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            border: Border.all(color: c.homeAccent, width: 1.5),
-                            color: Colors.white.withValues(alpha: 0.1),
+                  // En clair : bandeau bleu MVST franc (pas de dégradé pâle).
+                  decoration: BoxDecoration(
+                    color: Nuit.sombre ? null : Nuit.bleuMvst,
+                    gradient: Nuit.sombre
+                        ? RadialGradient(
+                            center: Alignment.topRight,
+                            radius: 1.3,
+                            colors: [
+                              Nuit.bleuMvst.withValues(alpha: 0.45),
+                              Nuit.surface,
+                            ],
+                          )
+                        : null,
+                    border: Border(bottom: BorderSide(color: Nuit.bordure)),
+                  ),
+                  child: Column(
+                    children: [
+                      Container(
+                        width: 84,
+                        height: 84,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: Nuit.sombre
+                              ? Nuit.jaune.withValues(alpha: 0.10)
+                              : Nuit.jaune,
+                          border: Border.all(
+                            color: Nuit.sombre
+                                ? Nuit.jaune.withValues(alpha: 0.55)
+                                : Colors.white,
+                            width: 1.5,
                           ),
-                          child: Center(
-                            child: Text(
-                              'MVST',
-                              style: TextStyle(
-                                color: c.homeAccent,
-                                fontSize: 18,
-                                fontFamily: 'Lobster',
-                              ),
+                        ),
+                        child: Center(
+                          child: Text(
+                            'MVST',
+                            style: GoogleFonts.sora(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: 2,
+                              color: Nuit.sombre ? Nuit.jaune : Nuit.surJaune,
                             ),
                           ),
                         ),
-                        const SizedBox(height: 10),
-                        Text(
-                          'Mieux Vous Servir Transport',
-                          style: TextStyle(color: c.homeAccent, fontSize: 11),
+                      ),
+                      const SizedBox(height: 12),
+                      Text(
+                        'MIEUX VOUS SERVIR TRANSPORT',
+                        style: Nuit.mono(
+                          9,
+                          Nuit.sombre ? Nuit.etiquette : Colors.white,
+                          espacement: 1.2,
                         ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
                 ),
+                const SizedBox(height: 8),
                 _buildDrawerItem(
                   icon: Icons.perm_identity_outlined,
                   label: 'Profil',
@@ -435,8 +329,10 @@ class _HomeState extends State<Home> with SingleTickerProviderStateMixin {
                 ),
                 _buildThemeSelector(context),
                 Divider(
-                  color: Colors.white.withValues(alpha: 0.15),
+                  color: Nuit.bordure,
                   thickness: 1,
+                  indent: 16,
+                  endIndent: 16,
                 ),
                 _buildDrawerItem(
                   icon: _currentUser != null
@@ -457,7 +353,7 @@ class _HomeState extends State<Home> with SingleTickerProviderStateMixin {
               ],
             ),
           ),
-          Divider(color: Colors.white.withValues(alpha: 0.15), thickness: 1),
+          Divider(color: Nuit.bordure, thickness: 1, indent: 16, endIndent: 16),
           _buildDrawerItem(
             icon: Icons.info_outlined,
             label: 'À propos du développeur',
@@ -470,88 +366,80 @@ class _HomeState extends State<Home> with SingleTickerProviderStateMixin {
   }
 
   Widget _buildThemeSelector(BuildContext context) {
-    final themes = [
-      {
-        'mode': AppThemeMode.blue,
-        'label': 'Bleu',
-        'color': const Color(0xFF1565C0),
-      },
-      {
-        'mode': AppThemeMode.green,
-        'label': 'Vert',
-        'color': const Color(0xFF1B6B41),
-      },
+    const choix = [
+      (ModeTheme.clair, 'Clair', Icons.light_mode_outlined),
+      (ModeTheme.systeme, 'Système', Icons.brightness_auto_outlined),
+      (ModeTheme.sombre, 'Sombre', Icons.dark_mode_outlined),
     ];
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      padding: const EdgeInsets.fromLTRB(20, 10, 20, 8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            'Thème',
-            style: TextStyle(
-              color: Colors.white.withValues(alpha: 0.5),
-              fontSize: 12,
-            ),
-          ),
+          Text('THÈME', style: Nuit.mono(9.5, Nuit.etiquette)),
           const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: themes.map((t) {
-              final bool isActive = Config.activeTheme == t['mode'];
-              return GestureDetector(
-                onTap: () {
-                  final mode = t['mode'] as AppThemeMode;
-                  setState(() => Config.activeTheme = mode);
-                  Config.sauvegarderTheme(mode);
-                  Navigator.pop(context);
-                },
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 6,
-                  ),
-                  decoration: BoxDecoration(
-                    color: isActive
-                        ? (t['color'] as Color)
-                        : Colors.white.withValues(alpha: 0.08),
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(
-                      color: isActive
-                          ? (t['color'] as Color)
-                          : Colors.white.withValues(alpha: 0.2),
-                      width: 1,
+          Container(
+            padding: const EdgeInsets.all(4),
+            decoration: BoxDecoration(
+              color: Nuit.voile(0.05),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: Nuit.bordure),
+            ),
+            child: Row(
+              children: [
+                for (final (mode, libelle, icone) in choix)
+                  Expanded(
+                    child: GestureDetector(
+                      onTap: () => Nuit.choisir(mode),
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 200),
+                        padding: const EdgeInsets.symmetric(vertical: 8),
+                        decoration: BoxDecoration(
+                          color: Nuit.mode.value == mode
+                              ? (Nuit.sombre
+                                    ? Nuit.jaune.withValues(alpha: 0.16)
+                                    : Nuit.jaune)
+                              : Colors.transparent,
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(
+                            color: Nuit.mode.value == mode
+                                ? (Nuit.sombre
+                                      ? Nuit.jaune.withValues(alpha: 0.55)
+                                      : Nuit.jaune)
+                                : Colors.transparent,
+                          ),
+                        ),
+                        child: Column(
+                          children: [
+                            Icon(
+                              icone,
+                              size: 18,
+                              color: Nuit.mode.value == mode
+                                  ? (Nuit.sombre ? Nuit.jaune : Nuit.surJaune)
+                                  : Nuit.etiquette,
+                            ),
+                            const SizedBox(height: 3),
+                            Text(
+                              libelle,
+                              style: Nuit.corps(
+                                11,
+                                poids: Nuit.mode.value == mode
+                                    ? FontWeight.w700
+                                    : FontWeight.w500,
+                                couleur: Nuit.mode.value == mode
+                                    ? (Nuit.sombre
+                                          ? Nuit.jauneTexte
+                                          : Nuit.surJaune)
+                                    : Nuit.etiquette,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
                   ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Container(
-                        width: 10,
-                        height: 10,
-                        decoration: BoxDecoration(
-                          color: t['color'] as Color,
-                          shape: BoxShape.circle,
-                          border: Border.all(color: Colors.white, width: 1),
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      Text(
-                        t['label'] as String,
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 11,
-                          fontWeight: isActive
-                              ? FontWeight.bold
-                              : FontWeight.normal,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              );
-            }).toList(),
+              ],
+            ),
           ),
         ],
       ),
@@ -564,16 +452,27 @@ class _HomeState extends State<Home> with SingleTickerProviderStateMixin {
     required VoidCallback onTap,
     bool isDestructive = false,
   }) {
-    final color = isDestructive
+    final couleurIcone = isDestructive
         ? Colors.redAccent
-        : Colors.white.withValues(alpha: 0.85);
-    return ListTile(
-      leading: Icon(icon, color: color, size: 22),
-      title: Text(
-        label,
-        style: TextStyle(color: color, fontFamily: 'Lobster', fontSize: 15),
+        : (Nuit.sombre ? Nuit.jaune : Nuit.bleuMvst);
+    final couleurTexte = isDestructive ? Colors.redAccent : Nuit.texte;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+      child: ListTile(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        hoverColor: Nuit.voile(0.04),
+        leading: Container(
+          width: 36,
+          height: 36,
+          decoration: BoxDecoration(
+            color: couleurIcone.withValues(alpha: 0.10),
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Icon(icon, color: couleurIcone, size: 19),
+        ),
+        title: Text(label, style: Nuit.corps(14.5, couleur: couleurTexte)),
+        onTap: onTap,
       ),
-      onTap: onTap,
     );
   }
 }

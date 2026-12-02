@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart' hide Config;
 import 'package:mvst/authentification/connection.dart';
 import 'package:mvst/config/config.dart';
 import 'package:mvst/mes_services/auth_service.dart';
@@ -316,11 +317,13 @@ class _AccueilState extends State<Accueil> {
                     SizedBox(width: w * 0.015),
                     Text(
                       'VIP — Voyages Premium',
-                      style: TextStyle(
-                        color: _vipGold,
-                        fontWeight: FontWeight.w700,
-                        fontSize: w * 0.032,
-                        letterSpacing: 0.4,
+                      style: GoogleFonts.jetBrainsMono(
+                        textStyle: TextStyle(
+                          color: _vipGold,
+                          fontWeight: FontWeight.w700,
+                          fontSize: w * 0.032,
+                          letterSpacing: 0.4,
+                        ),
                       ),
                     ),
                   ],
@@ -330,10 +333,12 @@ class _AccueilState extends State<Accueil> {
               if (!_loadingLignes)
                 Text(
                   '${_lignesVip.length} lignes',
-                  style: TextStyle(
-                    color: Colors.green,
-                    fontSize: w * 0.027,
-                    fontWeight: FontWeight.w600,
+                  style: GoogleFonts.jetBrainsMono(
+                    textStyle: TextStyle(
+                      color: Colors.green,
+                      fontSize: w * 0.027,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
             ],
@@ -343,11 +348,13 @@ class _AccueilState extends State<Accueil> {
             children: [
               Text(
                 'Voyagez en première classe',
-                style: TextStyle(
-                  color: const Color.fromARGB(255, 1, 87, 8),
-                  fontWeight: FontWeight.w900,
-                  height: 1.15,
-                  letterSpacing: -0.8,
+                style: GoogleFonts.spaceGrotesk(
+                  textStyle: TextStyle(
+                    color: const Color.fromARGB(255, 1, 87, 8),
+                    fontWeight: FontWeight.w900,
+                    height: 1.15,
+                    letterSpacing: -0.8,
+                  ),
                 ),
               ),
               const Spacer(),
@@ -456,11 +463,13 @@ class _AccueilState extends State<Accueil> {
                       )
                     : Text(
                         'Réserver VIP',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w800,
-                          fontSize: w * 0.038,
-                          letterSpacing: 0.3,
+                        style: GoogleFonts.spaceGrotesk(
+                          textStyle: TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w800,
+                            fontSize: w * 0.038,
+                            letterSpacing: 0.3,
+                          ),
                         ),
                       ),
               ),
@@ -521,11 +530,13 @@ class _AccueilState extends State<Accueil> {
                     SizedBox(width: w * 0.015),
                     Text(
                       'Voyages Ordinaires',
-                      style: TextStyle(
-                        color: c.homeButtonPrimary,
-                        fontWeight: FontWeight.w700,
-                        fontSize: w * 0.032,
-                        letterSpacing: 0.4,
+                      style: GoogleFonts.jetBrainsMono(
+                        textStyle: TextStyle(
+                          color: c.homeButtonPrimary,
+                          fontWeight: FontWeight.w700,
+                          fontSize: w * 0.032,
+                          letterSpacing: 0.4,
+                        ),
                       ),
                     ),
                   ],
@@ -535,10 +546,12 @@ class _AccueilState extends State<Accueil> {
               if (!_loadingLignes)
                 Text(
                   '${_lignesStd.length} lignes',
-                  style: TextStyle(
-                    color: c.homeButtonPrimary.withValues(alpha: 0.7),
-                    fontSize: w * 0.027,
-                    fontWeight: FontWeight.w600,
+                  style: GoogleFonts.jetBrainsMono(
+                    textStyle: TextStyle(
+                      color: c.homeButtonPrimary.withValues(alpha: 0.7),
+                      fontSize: w * 0.027,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
             ],
@@ -548,11 +561,13 @@ class _AccueilState extends State<Accueil> {
             children: [
               Text(
                 'Votre voyage , notre priorité',
-                style: TextStyle(
-                  color: c.homeTextPrimary,
-                  fontWeight: FontWeight.w900,
-                  height: 1.15,
-                  letterSpacing: -0.8,
+                style: GoogleFonts.spaceGrotesk(
+                  textStyle: TextStyle(
+                    color: c.homeTextPrimary,
+                    fontWeight: FontWeight.w900,
+                    height: 1.15,
+                    letterSpacing: -0.8,
+                  ),
                 ),
               ),
               const Spacer(),
@@ -658,11 +673,13 @@ class _AccueilState extends State<Accueil> {
                       )
                     : Text(
                         'Réserver',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w800,
-                          fontSize: w * 0.038,
-                          letterSpacing: 0.3,
+                        style: GoogleFonts.spaceGrotesk(
+                          textStyle: TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w800,
+                            fontSize: w * 0.038,
+                            letterSpacing: 0.3,
+                          ),
                         ),
                       ),
               ),
@@ -765,11 +782,13 @@ class _AccueilState extends State<Accueil> {
                 SizedBox(width: w * 0.015),
                 Text(
                   'MVST — Transport Interurbain',
-                  style: TextStyle(
-                    color: c.homeButtonPrimary,
-                    fontWeight: FontWeight.w700,
-                    fontSize: w * 0.028,
-                    letterSpacing: 0.4,
+                  style: GoogleFonts.jetBrainsMono(
+                    textStyle: TextStyle(
+                      color: c.homeButtonPrimary,
+                      fontWeight: FontWeight.w700,
+                      fontSize: w * 0.028,
+                      letterSpacing: 0.4,
+                    ),
                   ),
                 ),
               ],
@@ -778,12 +797,14 @@ class _AccueilState extends State<Accueil> {
           SizedBox(height: w * 0.01),
           Text(
             'Où allez-vous aujourd\'hui ?',
-            style: TextStyle(
-              color: c.homeTextPrimary,
-              fontWeight: FontWeight.w900,
-              fontSize: w * 0.055,
-              height: 1.15,
-              letterSpacing: -0.8,
+            style: GoogleFonts.spaceGrotesk(
+              textStyle: TextStyle(
+                color: c.homeTextPrimary,
+                fontWeight: FontWeight.w900,
+                fontSize: w * 0.055,
+                height: 1.15,
+                letterSpacing: -0.8,
+              ),
             ),
           ),
         ],

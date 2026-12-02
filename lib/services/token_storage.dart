@@ -1,8 +1,6 @@
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
-/// Stockage sécurisé du token d'authentification Laravel.
-/// N'est pour l'instant appelé nulle part : préparation pour le
-/// branchement futur de [ApiClient] sur les écrans existants.
+/// Stockage sécurisé du token Laravel.
 class TokenStorage {
   TokenStorage._();
 

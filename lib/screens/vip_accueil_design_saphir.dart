@@ -1,10 +1,6 @@
 import 'package:flutter/material.dart';
 
-// ══════════════════════════════════════════════════════════════════════════════
-// DESIGN 2 — NUIT DE SAPHIR
-// Palette : indigo électrique + champagne sur fond cosmos minuit
-// Remplace le contenu de _buildAccueilVip() dans home.dart
-// ══════════════════════════════════════════════════════════════════════════════
+// Accueil VIP, thème Nuit de saphir
 
 const Color _bg       = Color(0xFF070A1E); // cosmos minuit
 const Color _card     = Color(0xFF0E1235); // saphir profond

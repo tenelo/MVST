@@ -66,8 +66,7 @@ class CreationQrCode {
     );
   }
 
-  // Image d'overlay identique à chaque appel : décodée une seule fois puis
-  // réutilisée, au lieu de redécoder le PNG à chaque rebuild du ticket.
+  // Image d'overlay décodée une seule fois.
   static Future<ui.Image>? _overlayImageFuture;
 
   static Future<ui.Image> _overlayImage() {

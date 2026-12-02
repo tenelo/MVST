@@ -1,13 +1,16 @@
 import 'dart:convert';
 
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:mvst/bloc/bloc.dart';
 import 'package:mvst/bloc/event.dart';
-import 'package:mvst/config/config.dart';
+import 'package:mvst/screens/design_nuit.dart';
 import 'package:mvst/mes_services/mesFonctions.dart';
 import 'package:mvst/services/api_client.dart';
 import 'package:mvst/services/compte_a_rebours.dart';
+
+// Texte foncé sur bouton jaune MVST.
+const Color _texteSurJaune = Color(0xFF13120A);
 
 class Reservation extends StatefulWidget {
   const Reservation({
@@ -65,15 +68,15 @@ class _ReservationState extends State<Reservation> {
     if (!_isNavigating) _nettoyer();
     super.dispose();
   }
-  // dans le payload, on envoie un documentId unique pour chaque réservation, basé sur le trajet, la date, l'heure et l'idDate. Cela permettra aux admins de suivre les réservations en temps réel et d'identifier facilement chaque ticket acheté.
-  // typeVoyage est envoyé pour différencier les réservations VIP des standard, ce qui peut être utile pour les statistiques et la gestion des places.
-  // par defaut, le statut est 'valide' et l'etatScanne est 'nonScanné', ce qui correspond à une réservation fraîchement confirmée. Ces champs pourront être mis à jour plus tard par les admins lors du processus de validation et de scan des tickets.
-  // le typeVoyage par défaut est 'standard',
+  // Payload : documentId unique, typeVoyage, statut 'valide' et etatScanne 'nonScanné'.
+
+  // Accent du parcours : jaune pour VIP, bleu clair pour standard.
+  Color get _accent => _isVip ? Nuit.jaune : Nuit.bleuClair;
+  Color get _fondBouton => _isVip ? Nuit.jaune : Nuit.bleuMvst;
+  Color get _texteBouton => _isVip ? _texteSurJaune : Colors.white;
 
   Future<bool> _afficherConfirmation() async {
-    final c = Config.colors;
     final bool vip = _isVip;
-    final Color accent = vip ? const Color(0xFFFFC107) : c.homeButtonPrimary;
     final int total = widget.prixUnitaire * widget.nombreDeTicket;
     final String totalFmt = total.toString().replaceAllMapped(
       RegExp(r'(\d)(?=(\d{3})+(?!\d))'),
@@ -86,194 +89,127 @@ class _ReservationState extends State<Reservation> {
       builder: (ctx) {
         return Dialog(
           backgroundColor: Colors.transparent,
-          insetPadding: const EdgeInsets.symmetric(horizontal: 28),
+          insetPadding: const EdgeInsets.symmetric(horizontal: 24),
           child: Container(
             decoration: BoxDecoration(
-              color: c.homeCardBackground,
+              color: Nuit.surface,
               borderRadius: BorderRadius.circular(24),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.2),
-                  blurRadius: 24,
-                  offset: const Offset(0, 8),
-                ),
-              ],
+              border: Border.all(color: Nuit.bordure),
             ),
-            clipBehavior: Clip.antiAlias,
+            padding: const EdgeInsets.all(24),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                // En-tete degrade
+                _badgeType(),
+                const SizedBox(height: 14),
+                // Trajet complet : rétrécit si la place manque, jamais coupé par « … ».
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(widget.depart, style: Nuit.titre(20)),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                        child: Icon(
+                          Icons.arrow_forward_rounded,
+                          color: _accent,
+                          size: 20,
+                        ),
+                      ),
+                      Text(widget.destination, style: Nuit.titre(20)),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  '${widget.date} · ${formaterHeure(widget.heure)} h',
+                  textAlign: TextAlign.center,
+                  style: Nuit.corps(
+                    12.5,
+                    poids: FontWeight.w500,
+                    couleur: Nuit.texteDoux,
+                  ),
+                ),
+                const SizedBox(height: 20),
+                //_ligneRecap(Icons.person_outline_rounded, 'Passager', widget.nom),
+                _ligneRecap(
+                  Icons.confirmation_number_outlined,
+                  'Tickets',
+                  '${widget.nombreDeTicket}',
+                ),
+                const SizedBox(height: 10),
                 Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.fromLTRB(24, 22, 24, 20),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 12,
+                  ),
                   decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      colors: vip
-                          ? [const Color(0xFFFFC107), const Color(0xFFFF8F00)]
-                          : [c.homeHeaderTop, c.homeButtonPrimary],
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                    ),
+                    color: _accent.withValues(alpha: 0.10),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: _accent.withValues(alpha: 0.45)),
                   ),
-                  child: Column(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.25),
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: Text(
-                          vip ? '★ VIP' : 'STANDARD',
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontWeight: FontWeight.bold,
-                            fontSize: 12,
-                            letterSpacing: 1,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 14),
-                      // Trajet complet : rétrécit si la place manque, jamais coupé par « … ».
-                      FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Text(
-                              widget.depart,
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 20,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                            const Padding(
-                              padding: EdgeInsets.symmetric(horizontal: 10),
-                              child: Icon(
-                                Icons.arrow_forward_rounded,
-                                color: Colors.white,
-                                size: 20,
-                              ),
-                            ),
-                            Text(
-                              widget.destination,
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 20,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        '${widget.date} · ${formaterHeure(widget.heure)} h',
-                        style: TextStyle(
-                          color: Colors.white.withValues(alpha: 0.9),
-                          fontSize: 12,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                // Corps
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(24, 20, 24, 8),
-                  child: Column(
-                    children: [
-                      //_ligneRecap(c, Icons.person_outline_rounded, 'Passager', widget.nom),
-                      const SizedBox(height: 12),
-                      _ligneRecap(
-                        c,
-                        Icons.confirmation_number_outlined,
-                        'Tickets',
-                        '${widget.nombreDeTicket}',
-                      ),
-                      const SizedBox(height: 16),
-                      Container(
-                        height: 1,
-                        color: c.homeTextPrimary.withValues(alpha: 0.08),
-                      ),
-                      const SizedBox(height: 16),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          Text(
-                            'Total',
-                            style: TextStyle(
-                              color: c.homeTextPrimary.withValues(alpha: 0.6),
-                              fontSize: 14,
-                            ),
-                          ),
-                          Text(
-                            '$totalFmt FCFA',
-                            style: TextStyle(
-                              color: accent,
-                              fontSize: 24,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-                // Boutons
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
                   child: Row(
                     children: [
+                      Text('TOTAL', style: Nuit.mono(10.5, Nuit.etiquette)),
+                      const SizedBox(width: 10),
                       Expanded(
-                        child: TextButton(
-                          onPressed: () => Navigator.pop(ctx, false),
-                          style: TextButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(vertical: 14),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(14),
-                              side: BorderSide(
-                                color: c.homeTextPrimary.withValues(alpha: 0.2),
-                              ),
-                            ),
-                          ),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerRight,
                           child: Text(
-                            'Annuler',
-                            style: TextStyle(
-                              color: c.homeTextPrimary.withValues(alpha: 0.7),
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: FilledButton(
-                          onPressed: () => Navigator.pop(ctx, true),
-                          style: FilledButton.styleFrom(
-                            backgroundColor: accent,
-                            foregroundColor: vip
-                                ? Colors.black87
-                                : Colors.white,
-                            padding: const EdgeInsets.symmetric(vertical: 14),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(14),
-                            ),
-                          ),
-                          child: const Text(
-                            'Valider',
-                            style: TextStyle(fontWeight: FontWeight.bold),
+                            '$totalFmt FCFA',
+                            style: Nuit.titre(22, couleur: _accent),
                           ),
                         ),
                       ),
                     ],
                   ),
+                ),
+                const SizedBox(height: 24),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: () => Navigator.pop(ctx, false),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: Nuit.texteDoux,
+                          side: BorderSide(color: Nuit.voile(0.25)),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                        ),
+                        child: Text(
+                          'Annuler',
+                          style: Nuit.corps(15, couleur: Nuit.texteDoux),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: ElevatedButton(
+                        onPressed: () => Navigator.pop(ctx, true),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: _fondBouton,
+                          foregroundColor: _texteBouton,
+                          elevation: 0,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                        ),
+                        child: Text(
+                          'Valider',
+                          style: Nuit.corps(
+                            15,
+                            poids: FontWeight.w700,
+                            couleur: vip ? _texteSurJaune : Colors.white,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
@@ -284,45 +220,64 @@ class _ReservationState extends State<Reservation> {
     return resultat == true;
   }
 
-  Widget _ligneRecap(dynamic c, IconData icon, String label, String valeur) {
-    return Row(
-      children: [
-        Container(
-          padding: const EdgeInsets.all(8),
-          decoration: BoxDecoration(
-            color: c.homeButtonPrimary.withValues(alpha: 0.1),
-            borderRadius: BorderRadius.circular(10),
-          ),
-          child: Icon(icon, color: c.homeButtonPrimary, size: 18),
-        ),
-        const SizedBox(width: 12),
-        Text(
-          label,
-          style: TextStyle(
-            color: c.homeTextPrimary.withValues(alpha: 0.5),
-            fontSize: 13,
-          ),
-        ),
-        const Spacer(),
-        Flexible(
-          child: Text(
-            valeur,
-            style: TextStyle(
-              color: c.homeTextPrimary,
-              fontSize: 15,
-              fontWeight: FontWeight.w600,
+  Widget _ligneRecap(IconData icon, String label, String valeur) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: BoxDecoration(
+        color: Nuit.carte,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: Nuit.bordure),
+      ),
+      child: Row(
+        children: [
+          Icon(icon, color: _accent, size: 18),
+          const SizedBox(width: 10),
+          Text(label.toUpperCase(), style: Nuit.mono(10.5, Nuit.etiquette)),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              valeur,
+              textAlign: TextAlign.right,
+              overflow: TextOverflow.ellipsis,
+              style: Nuit.corps(14, poids: FontWeight.w700),
             ),
-            overflow: TextOverflow.ellipsis,
           ),
-        ),
-      ],
+        ],
+      ),
+    );
+  }
+
+  Widget _badgeType() {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: _accent.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: _accent.withValues(alpha: 0.45)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            _isVip
+                ? Icons.workspace_premium_outlined
+                : Icons.directions_bus_outlined,
+            size: 14,
+            color: _accent,
+          ),
+          const SizedBox(width: 5),
+          Text(
+            _isVip ? 'VIP' : 'STANDARD',
+            style: Nuit.mono(10, _accent, espacement: 1.2),
+          ),
+        ],
+      ),
     );
   }
 
   Future<void> _confirmerReservation() async {
     if (_isLoading) return;
-    // Temps écoulé : ne rien envoyer, déclencher l'expiration (libère les
-    // places et referme le parcours).
+    // Temps écoulé : on n'envoie rien et on déclenche l'expiration.
     final compteARebours = CompteARebours.instance;
     if (compteARebours.estEcoule) {
       compteARebours.expirer();
@@ -399,26 +354,40 @@ class _ReservationState extends State<Reservation> {
     }
   }
 
+  // SnackBar nuit : fond surface, bordure de la couleur d'état.
+  SnackBar _snackNuit({
+    required String message,
+    required IconData icone,
+    required Color couleur,
+    Duration duration = const Duration(seconds: 4),
+  }) {
+    return SnackBar(
+      duration: duration,
+      backgroundColor: Nuit.surface,
+      elevation: 0,
+      behavior: SnackBarBehavior.floating,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(color: couleur.withValues(alpha: 0.7)),
+      ),
+      content: Row(
+        children: [
+          Icon(icone, color: couleur, size: 20),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(message, style: Nuit.corps(13.5, couleur: Nuit.texte)),
+          ),
+        ],
+      ),
+    );
+  }
+
   void _afficherSucces() {
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        duration: const Duration(seconds: 4),
-        backgroundColor: const Color.fromARGB(255, 1, 79, 4),
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        content: const Row(
-          children: [
-            Icon(Icons.check_circle_outline, color: Colors.white, size: 18),
-            SizedBox(width: 10),
-            Text(
-              'Réservation confirmée avec succès !',
-              style: TextStyle(
-                color: Colors.white,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ],
-        ),
+      _snackNuit(
+        message: 'Réservation confirmée avec succès !',
+        icone: Icons.check_circle_outline,
+        couleur: const Color(0xFF4ADE80),
       ),
     );
   }
@@ -427,41 +396,22 @@ class _ReservationState extends State<Reservation> {
     String message = 'La réservation a échoué. Réessayez.',
   }) {
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        backgroundColor: Colors.redAccent,
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        content: Text(
-          message,
-          style: const TextStyle(
-            color: Colors.white,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
+      _snackNuit(
+        message: message,
+        icone: Icons.error_outline_rounded,
+        couleur: const Color(0xFFFF8A80),
       ),
     );
   }
 
-  // Ne libere PAS les places cote serveur : cette responsabilite est geree
-  // par ChoixPlaces/ChoixPlacesVip (plus bas dans la pile de navigation).
+  // Ne libère pas les places côté serveur, ChoixPlaces s'en charge.
   Future<void> _nettoyer() async {
     listeDeVerification.clear();
   }
 
   @override
   Widget build(BuildContext context) {
-    final c = Config.colors;
     final double screenW = MediaQuery.of(context).size.width;
-
-    final Color headerTop = _isVip
-        ? c.authButtonDisabled
-        : c.authButtonDisabled;
-    final Color headerBot = _isVip
-        ? const Color(0xFF12122A)
-        : c.authButtonDisabled;
-    final Color accentColor = _isVip
-        ? const Color(0xFFFFD700)
-        : c.authButtonDisabled;
     final int total = widget.prixUnitaire * widget.nombreDeTicket;
 
     return PopScope(
@@ -469,255 +419,150 @@ class _ReservationState extends State<Reservation> {
         if (didPop && !_isNavigating) await _nettoyer();
       },
       child: Scaffold(
-        backgroundColor: c.homeBackground,
-        body: CustomScrollView(
-          slivers: [
-            // ── AppBar ──────────────────────────────────────────────────────
-            SliverAppBar(
-              expandedHeight: 180,
-              pinned: true,
-              backgroundColor: headerBot,
-              iconTheme: IconThemeData(color: c.homeAccent),
-              actions: [
-                // Compte à rebours partagé, démarré sur le choix des places.
-                TempsRestant(
-                  couleur: c.homeAccent,
-                  taillePolice: 16,
-                  margeDroite: 14,
+        backgroundColor: Nuit.fond,
+        body: Stack(
+          children: [
+            const LueurNuit(),
+            CustomScrollView(
+              slivers: [
+                SliverAppBar(
+                  pinned: true,
+                  backgroundColor: Nuit.fond,
+                  surfaceTintColor: Colors.transparent,
+                  elevation: 0,
+                  scrolledUnderElevation: 0,
+                  centerTitle: true,
+                  iconTheme: IconThemeData(
+                    color: _isVip ? Nuit.jaune : Nuit.bleuClair,
+                  ),
+                  title: Text('Récapitulatif', style: Nuit.corps(16)),
+                  actions: [
+                    // Compte à rebours partagé, démarré sur le choix des places.
+                    TempsRestant(
+                      couleur: _isVip ? Nuit.jaune : Nuit.bleuClair,
+                      taillePolice: 16,
+                      margeDroite: 14,
+                    ),
+                  ],
+                  bottom: PreferredSize(
+                    preferredSize: const Size.fromHeight(1),
+                    child: Container(height: 1, color: Nuit.voile(0.08)),
+                  ),
                 ),
-              ],
-              flexibleSpace: FlexibleSpaceBar(
-                background: Container(
-                  decoration: BoxDecoration(color: headerTop),
-                  child: SafeArea(
-                    bottom: false,
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(24, 0, 24, 20),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.end,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          // ── Badge type voyage ──────────────────────────────
-                          if (_isVip)
-                            Container(
-                              margin: const EdgeInsets.only(bottom: 8),
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 3,
-                              ),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFFFD700),
-                                borderRadius: BorderRadius.circular(20),
-                              ),
-                              child: const Text(
-                                '★ VIP',
-                                style: TextStyle(
-                                  color: Color(0xFF12122A),
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                            ),
-                          // ── Trajet ─────────────────────────────────────────
-                          // Trajet complet : rétrécit si la place manque, jamais coupé par « … ».
-                          FittedBox(
-                            fit: BoxFit.scaleDown,
-                            alignment: Alignment.centerLeft,
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(
-                                  widget.depart,
-                                  style: TextStyle(
-                                    color: _isVip
-                                        ? const Color(0xFFFFD700)
-                                        : Colors.white,
-                                    fontSize: screenW * 0.055,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                                Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 10,
-                                  ),
-                                  child: Icon(
-                                    Icons.arrow_forward_rounded,
-                                    color: _isVip
-                                        ? const Color(0xFFFFD700)
-                                        : Colors.white,
-                                    size: 20,
-                                  ),
-                                ),
-                                Text(
-                                  widget.destination,
-                                  style: TextStyle(
-                                    color: _isVip
-                                        ? const Color(0xFFFFD700)
-                                        : Colors.white,
-                                    fontSize: screenW * 0.055,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                              ],
-                            ),
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 110),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _carteTrajet(screenW),
+                        const SizedBox(height: 22),
+                        Text(
+                          'RÉCAPITULATIF',
+                          style: Nuit.mono(11, Nuit.etiquette),
+                        ),
+                        const SizedBox(height: 12),
+                        Container(
+                          width: double.infinity,
+                          decoration: BoxDecoration(
+                            color: Nuit.carte,
+                            borderRadius: BorderRadius.circular(22),
+                            border: Border.all(color: Nuit.bordure),
                           ),
-                          const SizedBox(height: 6),
-                          // ── Date · Heure ───────────────────────────────────
-                          Row(
+                          child: Column(
                             children: [
-                              Icon(
-                                Icons.calendar_today_outlined,
-                                color: Colors.white.withValues(alpha: 0.65),
-                                size: 13,
+                              _recapLigne(
+                                Icons.person_outline,
+                                'Passager',
+                                widget.nom,
                               ),
-                              const SizedBox(width: 5),
-                              Text(
-                                widget.date,
-                                style: TextStyle(
-                                  color: Colors.white.withValues(alpha: 0.8),
-                                  fontSize: 12,
+                              _divider(),
+                              _recapLigne(
+                                Icons.phone_outlined,
+                                'Contact',
+                                widget.contact,
+                              ),
+                              _divider(),
+                              _recapLigne(
+                                Icons.confirmation_number_outlined,
+                                'Ticket(s)',
+                                '${widget.nombreDeTicket} ticket${widget.nombreDeTicket > 1 ? 's' : ''}',
+                              ),
+                              _divider(),
+                              _recapLigne(
+                                _isVip
+                                    ? Icons.workspace_premium_outlined
+                                    : Icons
+                                          .airline_seat_recline_normal_outlined,
+                                'Classe',
+                                _isVip ? 'VIP' : 'Standard',
+                                valueColor: _isVip ? _accent : null,
+                              ),
+                              // Total mis en valeur dans la couleur d'accent.
+                              Container(
+                                margin: const EdgeInsets.fromLTRB(
+                                  10,
+                                  6,
+                                  10,
+                                  10,
                                 ),
-                              ),
-                              const SizedBox(width: 12),
-                              Icon(
-                                Icons.access_time_outlined,
-                                color: Colors.white.withValues(alpha: 0.65),
-                                size: 13,
-                              ),
-                              const SizedBox(width: 5),
-                              Text(
-                                '${formaterHeure(widget.heure)} h',
-                                style: TextStyle(
-                                  color: Colors.white.withValues(alpha: 0.8),
-                                  fontSize: 12,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                  vertical: 14,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: _accent.withValues(alpha: 0.10),
+                                  borderRadius: BorderRadius.circular(16),
+                                  border: Border.all(
+                                    color: _accent.withValues(alpha: 0.45),
+                                  ),
+                                ),
+                                child: Row(
+                                  children: [
+                                    Icon(
+                                      Icons.receipt_outlined,
+                                      color: _accent,
+                                      size: 20,
+                                    ),
+                                    const SizedBox(width: 12),
+                                    Text(
+                                      'TOTAL',
+                                      style: Nuit.mono(11, Nuit.etiquette),
+                                    ),
+                                    const SizedBox(width: 10),
+                                    Expanded(
+                                      child: FittedBox(
+                                        fit: BoxFit.scaleDown,
+                                        alignment: Alignment.centerRight,
+                                        child: Text(
+                                          '${_formatPrix(total)} FCFA',
+                                          style: Nuit.titre(
+                                            22,
+                                            couleur: _accent,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ),
                             ],
                           ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
                   ),
                 ),
-              ),
-            ),
-
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: EdgeInsets.symmetric(
-                  horizontal: screenW * 0.05,
-                  vertical: 20,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // ── Récapitulatif ─────────────────────────────────────────
-                    _sectionLabel('Récapitulatif', c),
-                    const SizedBox(height: 10),
-                    Container(
-                      width: double.infinity,
-                      decoration: BoxDecoration(
-                        color: c.homeCardBackground,
-                        borderRadius: BorderRadius.circular(18),
-                        boxShadow: [
-                          BoxShadow(
-                            color: accentColor.withValues(alpha: 0.08),
-                            blurRadius: 16,
-                            offset: const Offset(0, 4),
-                          ),
-                        ],
-                      ),
-                      child: Column(
-                        children: [
-                          _recapLigne(
-                            Icons.person_outline,
-                            'Passager',
-                            widget.nom,
-                            c,
-                            isFirst: true,
-                          ),
-                          _divider(c),
-                          _recapLigne(
-                            Icons.phone_outlined,
-                            'Contact',
-                            widget.contact,
-                            c,
-                          ),
-                          _divider(c),
-                          _recapLigne(
-                            Icons.confirmation_number_outlined,
-                            'Ticket(s)',
-                            '${widget.nombreDeTicket} ticket${widget.nombreDeTicket > 1 ? 's' : ''}',
-                            c,
-                          ),
-                          _divider(c),
-                          _recapLigne(
-                            _isVip
-                                ? Icons.star_rounded
-                                : Icons.airline_seat_recline_normal_outlined,
-                            'Classe',
-                            _isVip ? '★ VIP' : 'Standard',
-                            c,
-                            valueColor: _isVip ? const Color(0xFFFFD700) : null,
-                          ),
-                          _divider(c),
-                          // ── Total ──────────────────────────────────────────
-                          Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 16,
-                              vertical: 14,
-                            ),
-                            child: Row(
-                              children: [
-                                Container(
-                                  width: 36,
-                                  height: 36,
-                                  decoration: BoxDecoration(
-                                    color: accentColor.withValues(alpha: 0.12),
-                                    borderRadius: BorderRadius.circular(10),
-                                  ),
-                                  child: Icon(
-                                    Icons.receipt_outlined,
-                                    color: accentColor,
-                                    size: 18,
-                                  ),
-                                ),
-                                const SizedBox(width: 14),
-                                Expanded(
-                                  child: Text(
-                                    'Total',
-                                    style: TextStyle(
-                                      color: c.homeTextPrimary,
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 14,
-                                    ),
-                                  ),
-                                ),
-                                Text(
-                                  '${_formatPrix(total)} FCFA',
-                                  style: TextStyle(
-                                    color: accentColor,
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 17,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+              ],
             ),
           ],
         ),
         floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
         floatingActionButton: Container(
-          margin: EdgeInsets.symmetric(horizontal: screenW * 0.05),
+          margin: const EdgeInsets.symmetric(horizontal: 16),
           width: screenW,
-          child: FilledButton.icon(
+          height: 54,
+          child: ElevatedButton.icon(
             onPressed: _isLoading
                 ? null
                 : () async {
@@ -725,27 +570,35 @@ class _ReservationState extends State<Reservation> {
                     if (ok) await _confirmerReservation();
                   },
             icon: _isLoading
-                ? const SizedBox(
+                ? SizedBox(
                     width: 18,
                     height: 18,
                     child: CircularProgressIndicator(
-                      color: Colors.white,
+                      color: _texteBouton,
                       strokeWidth: 2,
                     ),
                   )
-                : const Icon(Icons.check_circle_outline_rounded, size: 20),
+                : Icon(
+                    Icons.check_circle_outline_rounded,
+                    color: _texteBouton,
+                    size: 20,
+                  ),
             label: Text(
               _isLoading
                   ? 'Confirmation en cours...'
                   : 'Confirmer la réservation',
-              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+              style: Nuit.corps(
+                16,
+                poids: FontWeight.w700,
+                couleur: _texteBouton,
+              ),
             ),
-            style: FilledButton.styleFrom(
-              backgroundColor: _isLoading
-                  ? accentColor.withValues(alpha: 0.5)
-                  : accentColor,
-              foregroundColor: _isVip ? const Color(0xFF12122A) : Colors.white,
-              padding: const EdgeInsets.symmetric(vertical: 16),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: _fondBouton,
+              foregroundColor: _texteBouton,
+              disabledBackgroundColor: _fondBouton.withValues(alpha: 0.75),
+              disabledForegroundColor: _texteBouton,
+              elevation: 0,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(16),
               ),
@@ -756,116 +609,135 @@ class _ReservationState extends State<Reservation> {
     );
   }
 
-  // // ── Siège tile ─────────────────────────────────────────────────────────────
-  // Widget _siegeTile(int numero, Color accent, dynamic c) {
-  //   return Padding(
-  //     padding: const EdgeInsets.only(bottom: 8),
-  //     child: Container(
-  //       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-  //       decoration: BoxDecoration(
-  //         color: c.homeCardBackground,
-  //         borderRadius: BorderRadius.circular(14),
-  //         border: Border.all(color: accent.withValues(alpha: 0.25), width: 1),
-  //       ),
-  //       child: Row(
-  //         children: [
-  //           Container(
-  //             width: 36,
-  //             height: 36,
-  //             decoration: BoxDecoration(
-  //               color: accent.withValues(alpha: 0.1),
-  //               borderRadius: BorderRadius.circular(10),
-  //             ),
-  //             child: Icon(Icons.event_seat_outlined, color: accent, size: 18),
-  //           ),
-  //           const SizedBox(width: 14),
-  //           Text(
-  //             'Siège $numero',
-  //             style: TextStyle(
-  //               color: c.homeTextPrimary,
-  //               fontWeight: FontWeight.w600,
-  //               fontSize: 14,
-  //             ),
-  //           ),
-  //           const Spacer(),
-  //           Container(
-  //             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-  //             decoration: BoxDecoration(
-  //               color: accent.withValues(alpha: 0.1),
-  //               borderRadius: BorderRadius.circular(20),
-  //             ),
-  //             child: Text(
-  //               '${_formatPrix(widget.prixUnitaire)} FCFA',
-  //               style: TextStyle(
-  //                 color: accent,
-  //                 fontSize: 12,
-  //                 fontWeight: FontWeight.w600,
-  //               ),
-  //             ),
-  //           ),
-  //         ],
-  //       ),
-  //     ),
-  //   );
-  // }
+  Widget _carteTrajet(double screenW) {
+    Widget ville(String nom, String etiquette, CrossAxisAlignment align) {
+      return Expanded(
+        child: Column(
+          crossAxisAlignment: align,
+          children: [
+            Text(etiquette, style: Nuit.mono(10, Nuit.etiquette)),
+            const SizedBox(height: 6),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(nom, style: Nuit.titre(screenW * 0.05)),
+            ),
+          ],
+        ),
+      );
+    }
 
-  // ── Ligne récapitulatif ────────────────────────────────────────────────────
-  Widget _recapLigne(
-    IconData icon,
-    String label,
-    String value,
-    dynamic c, {
-    bool isFirst = false,
-    Color? valueColor,
-  }) {
-    return Padding(
-      padding: EdgeInsets.only(top: isFirst ? 4 : 0),
-      child: ListTile(
-        leading: Container(
-          width: 36,
-          height: 36,
-          decoration: BoxDecoration(
-            color: Config.colors.homeButtonPrimary.withValues(alpha: 0.08),
-            borderRadius: BorderRadius.circular(10),
-          ),
-          child: Icon(icon, color: Config.colors.homeButtonPrimary, size: 18),
-        ),
-        title: Text(
-          label,
-          style: TextStyle(
-            color: c.homeTextPrimary.withValues(alpha: 0.45),
-            fontSize: 11,
+    Widget info(IconData icone, String texte) => Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icone, color: _accent, size: 14),
+        const SizedBox(width: 6),
+        Flexible(
+          child: Text(
+            texte,
+            overflow: TextOverflow.ellipsis,
+            style: Nuit.corps(
+              12.5,
+              poids: FontWeight.w500,
+              couleur: Nuit.texteDoux,
+            ),
           ),
         ),
-        subtitle: Text(
-          value,
-          style: TextStyle(
-            color: valueColor ?? c.homeTextPrimary,
-            fontWeight: FontWeight.w600,
-            fontSize: 14,
+      ],
+    );
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: Nuit.carte,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: Nuit.bordure),
+      ),
+      child: Column(
+        children: [
+          Row(children: [_badgeType(), const Spacer()]),
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              ville(widget.depart, 'DÉPART', CrossAxisAlignment.start),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                child: Icon(
+                  Icons.arrow_forward_rounded,
+                  color: _accent,
+                  size: 22,
+                ),
+              ),
+              ville(widget.destination, 'DESTINATION', CrossAxisAlignment.end),
+            ],
           ),
-        ),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+          const SizedBox(height: 14),
+          Container(height: 1, color: Nuit.voile(0.08)),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Flexible(child: info(Icons.calendar_today_outlined, widget.date)),
+              const SizedBox(width: 14),
+              info(
+                Icons.access_time_outlined,
+                '${formaterHeure(widget.heure)} h',
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
 
-  Widget _divider(dynamic c) => Divider(
+  Widget _recapLigne(
+    IconData icon,
+    String label,
+    String value, {
+    Color? valueColor,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      child: Row(
+        children: [
+          Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              color: _accent.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Icon(icon, color: _accent, size: 18),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(label.toUpperCase(), style: Nuit.mono(10, Nuit.etiquette)),
+                const SizedBox(height: 4),
+                Text(
+                  value,
+                  overflow: TextOverflow.ellipsis,
+                  style: Nuit.corps(
+                    14.5,
+                    poids: FontWeight.w700,
+                    couleur: valueColor ?? Nuit.texte,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _divider() => Divider(
     height: 1,
     thickness: 0.6,
-    indent: 68,
+    indent: 66,
     endIndent: 16,
-    color: c.homeTextPrimary.withValues(alpha: 0.07),
-  );
-
-  Widget _sectionLabel(String text, dynamic c) => Text(
-    text.toUpperCase(),
-    style: TextStyle(
-      color: c.homeTextPrimary.withValues(alpha: 0.45),
-      fontSize: 11,
-      fontWeight: FontWeight.w600,
-      letterSpacing: 1.1,
-    ),
+    color: Nuit.voile(0.08),
   );
 
   String _formatPrix(int prix) {

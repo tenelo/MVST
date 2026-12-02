@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:carousel_slider/carousel_slider.dart';
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart' hide Config;
 import 'package:mvst/config/config.dart';
 import 'package:mvst/models/models.dart';
 import 'package:mvst/screens/detailsImages.dart';
@@ -11,7 +12,10 @@ import 'package:mvst/services/api_client.dart';
 import 'package:socket_io_client_new/socket_io_client_new.dart' as io;
 
 class PromoStripWidget extends StatefulWidget {
-  const PromoStripWidget({super.key});
+  const PromoStripWidget({super.key, this.couleurTitre});
+
+  /// Couleur du libellé « ACTUALITÉS & OFFRES » (null = couleur d'origine).
+  final Color? couleurTitre;
 
   @override
   State<PromoStripWidget> createState() => _PromoStripWidgetState();
@@ -62,8 +66,7 @@ class _PromoStripWidgetState extends State<PromoStripWidget> {
       _socket!.on('images_modifiees', (_) => _charger());
       _socket!.on('disconnect', (_) {
         if (!mounted) return;
-        // Backoff progressif (3s, 6s, 9s...) plafonné à 30s, au lieu de
-        // marteler le serveur toutes les 3s indéfiniment.
+        // Délai croissant entre les essais, plafonné à 30 s.
         final delai = Duration(
           seconds: (3 * (_reconnectAttempt + 1)).clamp(3, 30),
         );
@@ -114,25 +117,28 @@ class _PromoStripWidgetState extends State<PromoStripWidget> {
         mainAxisSize: MainAxisSize.min,
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 18, 20, 10),
+            padding: const EdgeInsets.fromLTRB(20, 10, 20, 10),
             child: Row(
               children: [
                 Container(
                   width: 5,
                   height: 5,
                   decoration: BoxDecoration(
-                    color: accent,
+                    color: widget.couleurTitre ?? accent,
                     shape: BoxShape.circle,
                   ),
                 ),
                 const SizedBox(width: 7),
                 Text(
                   'ACTUALITÉS & OFFRES',
-                  style: TextStyle(
-                    color: accent.withValues(alpha: 0.65),
-                    fontSize: 10,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 1.3,
+                  style: GoogleFonts.jetBrainsMono(
+                    textStyle: TextStyle(
+                      color:
+                          widget.couleurTitre ?? accent.withValues(alpha: 0.65),
+                      fontSize: 10,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 1.3,
+                    ),
                   ),
                 ),
               ],
@@ -171,8 +177,7 @@ class _PromoStripWidgetState extends State<PromoStripWidget> {
                                 imageUrl: url!,
                                 fit: BoxFit.cover,
                                 width: double.infinity,
-                                // Bannière large ~16% de la hauteur d'écran :
-                                // pas besoin de décoder l'image en pleine résolution.
+                                // Petite bannière : inutile de décoder en pleine résolution.
                                 memCacheWidth: 800,
                                 errorWidget: (context, url, error) => Container(
                                   decoration: BoxDecoration(

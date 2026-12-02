@@ -2,9 +2,9 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
-import 'package:mvst/config/config.dart';
 import 'package:mvst/main.dart';
 import 'package:mvst/mes_services/mesFonctions.dart';
+import 'package:mvst/screens/design_nuit.dart';
 import 'package:mvst/screens/detailsTickets.dart';
 import 'package:mvst/services/api_client.dart';
 import 'package:ticket_material/ticket_material.dart';
@@ -126,42 +126,49 @@ class _MesTicketsState extends State<MesTickets> with RouteAware {
 
   @override
   Widget build(BuildContext context) {
-    final c = Config.colors;
     final sw = MediaQuery.of(context).size.width;
+    final basListe = Nuit.margeBas(context);
 
     if (_chargement && _tickets.isEmpty) {
       return Scaffold(
-        backgroundColor: c.homeBackground,
-        body: Center(
-          child: CircularProgressIndicator(color: c.homeButtonPrimary),
-        ),
+        backgroundColor: Colors.transparent,
+        body: Center(child: CircularProgressIndicator(color: Nuit.jaune)),
       );
     }
 
     if (_erreurReseau && _tickets.isEmpty) {
       return Scaffold(
-        backgroundColor: c.homeBackground,
+        backgroundColor: Colors.transparent,
         body: Center(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(
-                Icons.wifi_off_outlined,
-                color: c.homeButtonPrimary,
-                size: 48,
-              ),
+              Icon(Icons.wifi_off_outlined, color: Nuit.bleuClair, size: 48),
               const SizedBox(height: 12),
-              Text(
-                'Vérifiez la connexion',
-                style: TextStyle(
-                  color: c.homeTextPrimary,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
+              Text('Vérifiez la connexion', style: Nuit.corps(15)),
               const SizedBox(height: 16),
               ElevatedButton(
                 onPressed: _chargerPremierePage,
-                child: const Text('Réessayer'),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Nuit.jaune,
+                  foregroundColor: Nuit.fond,
+                  elevation: 0,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 24,
+                    vertical: 12,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+                child: Text(
+                  'Réessayer',
+                  style: Nuit.corps(
+                    14,
+                    poids: FontWeight.w700,
+                    couleur: Nuit.fond,
+                  ),
+                ),
               ),
             ],
           ),
@@ -171,36 +178,32 @@ class _MesTicketsState extends State<MesTickets> with RouteAware {
 
     if (_tickets.isEmpty) {
       return Scaffold(
-        backgroundColor: c.homeBackground,
+        backgroundColor: Colors.transparent,
         body: RefreshIndicator(
-          color: c.homeButtonPrimary,
+          color: Nuit.jaune,
+          backgroundColor: Nuit.surface,
           onRefresh: _chargerPremierePage,
           child: ListView(
-            physics: const AlwaysScrollableScrollPhysics(),
+            physics: AlwaysScrollableScrollPhysics(),
+            padding: EdgeInsets.only(bottom: basListe),
             children: [
-              SizedBox(height: MediaQuery.of(context).size.height * 0.3),
+              SizedBox(height: MediaQuery.of(context).size.height * 0.25),
               Column(
                 children: [
                   Icon(
-                    Icons.receipt_long_outlined,
-                    color: c.homeButtonPrimary.withValues(alpha: 0.4),
+                    Icons.confirmation_number_outlined,
+                    color: Nuit.bleuClair.withValues(alpha: 0.6),
                     size: 64,
                   ),
-                  const SizedBox(height: 16),
-                  Text(
-                    "Vous n'avez aucun ticket",
-                    style: TextStyle(
-                      color: c.homeTextPrimary,
-                      fontWeight: FontWeight.bold,
-                      fontSize: 16,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
+                  SizedBox(height: 16),
+                  Text("Vous n'avez aucun ticket", style: Nuit.titre(18)),
+                  SizedBox(height: 8),
                   Text(
                     'Réservez votre premier voyage',
-                    style: TextStyle(
-                      color: c.homeTextPrimary.withValues(alpha: 0.5),
-                      fontSize: 13,
+                    style: Nuit.corps(
+                      13,
+                      poids: FontWeight.w500,
+                      couleur: Nuit.texteDoux,
                     ),
                   ),
                 ],
@@ -212,52 +215,48 @@ class _MesTicketsState extends State<MesTickets> with RouteAware {
     }
 
     return Scaffold(
-      backgroundColor: c.homeBackground,
-      body: SafeArea(
-        child: RefreshIndicator(
-          color: c.homeButtonPrimary,
-          onRefresh: _chargerPremierePage,
-          child: ListView.builder(
-            controller: _scrollController,
-            physics: const AlwaysScrollableScrollPhysics(),
-            padding: EdgeInsets.symmetric(horizontal: sw * 0.04, vertical: 12),
-            itemCount: _tickets.length + (_toutCharge ? 0 : 1),
-            itemBuilder: (context, index) {
-              if (index == _tickets.length) {
-                return Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  child: Center(
-                    child: _chargementPlus
-                        ? CircularProgressIndicator(color: c.homeButtonPrimary)
-                        : Text(
-                            '${_total - _tickets.length} ticket(s) de plus...',
-                            style: TextStyle(
-                              color: c.homeTextPrimary.withValues(alpha: 0.5),
-                              fontSize: 12,
-                            ),
-                          ),
-                  ),
-                );
-              }
-
-              final ticket = _tickets[index];
-              final typeVoyage = ticket['typeVoyage'] ?? 'standard';
-              final isVip = typeVoyage == 'vip';
-              final isActif = !_isTicketDatePassed(ticket['date']);
-
+      backgroundColor: Colors.transparent,
+      body: RefreshIndicator(
+        color: Nuit.jaune,
+        backgroundColor: Nuit.surface,
+        onRefresh: _chargerPremierePage,
+        child: ListView.builder(
+          controller: _scrollController,
+          physics: AlwaysScrollableScrollPhysics(),
+          padding: EdgeInsets.fromLTRB(sw * 0.04, 12, sw * 0.04, basListe),
+          itemCount: _tickets.length + (_toutCharge ? 0 : 1),
+          itemBuilder: (context, index) {
+            if (index == _tickets.length) {
               return Padding(
-                padding: const EdgeInsets.only(bottom: 12),
-                child: _buildTicketCard(
-                  context,
-                  ticket: ticket,
-                  isVip: isVip,
-                  isActif: isActif,
-                  typeVoyage: typeVoyage,
-                  screenWidth: sw,
+                padding: EdgeInsets.symmetric(vertical: 16),
+                child: Center(
+                  child: _chargementPlus
+                      ? CircularProgressIndicator(color: Nuit.jaune)
+                      : Text(
+                          '${_total - _tickets.length} ticket(s) de plus...',
+                          style: Nuit.mono(11, Nuit.etiquette, espacement: 1),
+                        ),
                 ),
               );
-            },
-          ),
+            }
+
+            final ticket = _tickets[index];
+            final typeVoyage = ticket['typeVoyage'] ?? 'standard';
+            final isVip = typeVoyage == 'vip';
+            final isActif = !_isTicketDatePassed(ticket['date']);
+
+            return Padding(
+              padding: EdgeInsets.only(bottom: 12),
+              child: _buildTicketCard(
+                context,
+                ticket: ticket,
+                isVip: isVip,
+                isActif: isActif,
+                typeVoyage: typeVoyage,
+                screenWidth: sw,
+              ),
+            );
+          },
         ),
       ),
     );
@@ -271,27 +270,22 @@ class _MesTicketsState extends State<MesTickets> with RouteAware {
     required String typeVoyage,
     required double screenWidth,
   }) {
-    final c = Config.colors;
     final bool isDatePassed = _isTicketDatePassed(ticket['date']);
-    final Color vertVip = isDatePassed
-        ? Color.fromARGB(255, 168, 241, 211)
-        : const Color(0xFF00D87E);
-    final Color couleurBadgeVip = isDatePassed ? Colors.grey[400]! : vertVip;
+    // Liseré sous le ticket VIP : jaune doux (plus pâle une fois la date passée).
+    final Color liserVip = isDatePassed ? Color(0xFFF3E3A6) : Color(0xFFF2CF63);
 
+    // Opaque : TicketMaterial peint son ombre pleine sous le fond.
+    // Ticket dépassé : fond grisé, un peu plus sombre.
     final Color cardBg = isDatePassed
-        ? Colors.grey[300]!
-        : c.homeBandeauBackground;
-    final Color accentColor = isDatePassed
-        ? Colors.grey[400]!
-        : (isActif
-              ? c.homeButtonPrimary
-              : c.homeTextPrimary.withValues(alpha: 0.4));
-    final Color textColor = isVip
-        ? (isDatePassed ? Colors.grey[400]! : c.homeTextPrimary)
-        : (isDatePassed ? Colors.black : c.homeTextPrimary);
-    final Color subTextColor = isVip
-        ? (isDatePassed ? Colors.grey[500]! : c.homeTextPrimary)
-        : (isDatePassed ? Colors.black : c.homeTextPrimary);
+        ? (Nuit.sombre ? const Color(0xFF070D17) : const Color(0xFFDDE1E7))
+        : Color.alphaBlend(
+            Nuit.sombre ? Colors.white.withValues(alpha: 0.06) : Nuit.surface,
+            Nuit.fond,
+          );
+    final Color accentColor = isVip ? Nuit.jaune : Nuit.bleuClair;
+    final Color accentTexte = isVip ? Nuit.jauneTexte : Nuit.bleuTexte;
+    final Color textColor = Nuit.texte;
+    final Color subTextColor = Nuit.texteDoux;
 
     void ouvrirDetails() => Navigator.push(
       context,
@@ -317,14 +311,14 @@ class _MesTicketsState extends State<MesTickets> with RouteAware {
       ),
     );
 
-    return TicketMaterial(
+    final carte = TicketMaterial(
       height: screenWidth * 0.28,
       colorBackground: cardBg,
-      radiusBorder: 14,
+      radiusBorder: 18,
       flexLefSize: 72,
       flexMaskSize: 6,
       flexRightSize: 22,
-      colorShadow: isVip ? vertVip : accentColor,
+      colorShadow: isVip ? liserVip : accentColor.withValues(alpha: 0.7),
       shadowSize: 3,
       tapHandler: ouvrirDetails,
       leftChild: Padding(
@@ -336,72 +330,86 @@ class _MesTicketsState extends State<MesTickets> with RouteAware {
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisAlignment: MainAxisAlignment.spaceEvenly,
           children: [
-            Row(
-              children: [
-                Text(
-                  ticket['depart'],
-                  style: TextStyle(
-                    color: accentColor,
-                    fontWeight: FontWeight.bold,
-                    fontSize: screenWidth * 0.036,
+            // Trajet complet : rétrécit si la place manque, jamais coupé par « … ».
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    ticket['depart'],
+                    style: Nuit.corps(
+                      screenWidth * 0.038,
+                      poids: FontWeight.w700,
+                      couleur: textColor,
+                    ),
                   ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 5),
-                  child: Icon(
-                    Icons.arrow_forward_rounded,
-                    color: accentColor,
-                    size: 14,
-                  ),
-                ),
-                Flexible(
-                  child: Text(
-                    ticket['destination'],
-                    style: TextStyle(
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 5),
+                    child: Icon(
+                      Icons.arrow_forward_rounded,
                       color: accentColor,
-                      fontWeight: FontWeight.bold,
-                      fontSize: screenWidth * 0.036,
+                      size: 14,
                     ),
-                    overflow: TextOverflow.ellipsis,
                   ),
-                ),
-                if (isVip) ...[
-                  const SizedBox(width: 6),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 6,
-                      vertical: 1,
+                  Text(
+                    ticket['destination'],
+                    style: Nuit.corps(
+                      screenWidth * 0.038,
+                      poids: FontWeight.w700,
+                      couleur: textColor,
                     ),
-                    decoration: BoxDecoration(
-                      color: couleurBadgeVip,
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: const Text(
-                      '★ VIP',
-                      style: TextStyle(
-                        color: Color(0xFF050E08),
-                        fontWeight: FontWeight.bold,
-                        fontSize: 9,
+                  ),
+                  if (isVip) ...[
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Nuit.jaune.withValues(alpha: 0.16),
+                        borderRadius: BorderRadius.circular(999),
+                        border: Border.all(
+                          color: Nuit.jaune.withValues(alpha: 0.45),
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.workspace_premium_outlined,
+                            size: 11,
+                            color: Nuit.jauneTexte,
+                          ),
+                          const SizedBox(width: 3),
+                          Text(
+                            'VIP',
+                            style: Nuit.mono(9, Nuit.jauneTexte, espacement: 1),
+                          ),
+                        ],
                       ),
                     ),
-                  ),
+                  ],
                 ],
-              ],
+              ),
             ),
             Row(
               children: [
                 Icon(
                   Icons.calendar_today_outlined,
-                  color: accentColor.withValues(alpha: 0.7),
+                  color: accentColor.withValues(alpha: 0.8),
                   size: 12,
                 ),
                 const SizedBox(width: 5),
                 Flexible(
                   child: Text(
                     ticket['date'],
-                    style: TextStyle(
-                      color: subTextColor,
-                      fontSize: screenWidth * 0.029,
+                    style: Nuit.corps(
+                      screenWidth * 0.029,
+                      poids: FontWeight.w500,
+                      couleur: subTextColor,
                     ),
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -412,31 +420,31 @@ class _MesTicketsState extends State<MesTickets> with RouteAware {
               children: [
                 Icon(
                   Icons.access_time_outlined,
-                  color: accentColor.withValues(alpha: 0.7),
+                  color: accentColor.withValues(alpha: 0.8),
                   size: 12,
                 ),
                 const SizedBox(width: 5),
                 Text(
                   '${formaterHeure(ticket['heure'])} h',
-                  style: TextStyle(
-                    color: textColor,
-                    fontWeight: FontWeight.bold,
-                    fontSize: screenWidth * 0.030,
+                  style: Nuit.corps(
+                    screenWidth * 0.030,
+                    poids: FontWeight.w700,
+                    couleur: textColor,
                   ),
                 ),
                 const SizedBox(width: 12),
                 Icon(
                   Icons.event_seat_outlined,
-                  color: accentColor.withValues(alpha: 0.7),
+                  color: accentColor.withValues(alpha: 0.8),
                   size: 12,
                 ),
                 const SizedBox(width: 5),
                 Text(
                   'Siège ${ticket['place']}',
-                  style: TextStyle(
-                    color: textColor,
-                    fontWeight: FontWeight.bold,
-                    fontSize: screenWidth * 0.030,
+                  style: Nuit.corps(
+                    screenWidth * 0.030,
+                    poids: FontWeight.w700,
+                    couleur: textColor,
                   ),
                 ),
               ],
@@ -462,25 +470,23 @@ class _MesTicketsState extends State<MesTickets> with RouteAware {
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
               decoration: BoxDecoration(
                 color: accentColor.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(20),
+                borderRadius: BorderRadius.circular(999),
                 border: Border.all(
-                  color: isVip ? vertVip : accentColor,
+                  color: accentColor.withValues(alpha: 0.45),
                   width: 0.8,
                 ),
               ),
               child: Text(
-                'Détails',
-                style: TextStyle(
-                  color: accentColor,
-                  fontSize: 10,
-                  fontWeight: FontWeight.bold,
-                ),
+                'DÉTAILS',
+                style: Nuit.mono(8.5, accentTexte, espacement: 1),
               ),
             ),
           ],
         ),
       ),
     );
+
+    return isActif ? carte : Opacity(opacity: 0.5, child: carte);
   }
 }
 

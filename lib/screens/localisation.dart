@@ -2,11 +2,11 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_direct_caller_plugin/flutter_direct_caller_plugin.dart';
-import 'package:mvst/config/config.dart';
+import 'package:mvst/screens/design_nuit.dart';
 import 'package:mvst/services/api_client.dart';
 
 class LocalisationsDesGars extends StatefulWidget {
-  LocalisationsDesGars({super.key});
+  const LocalisationsDesGars({super.key});
 
   @override
   State<LocalisationsDesGars> createState() => _LocalisationsDesGarsState();
@@ -44,18 +44,13 @@ class _LocalisationsDesGarsState extends State<LocalisationsDesGars> {
 
   @override
   Widget build(BuildContext context) {
-    final c = Config.colors;
-    final double screenWidth = MediaQuery.of(context).size.width;
-
     return Scaffold(
-      backgroundColor: c.homeBackground,
+      backgroundColor: Colors.transparent,
       body: FutureBuilder<List<Map<String, dynamic>>>(
         future: _infosGaresFuture,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
-            return Center(
-              child: CircularProgressIndicator(color: c.homeButtonPrimary),
-            );
+            return Center(child: CircularProgressIndicator(color: Nuit.jaune));
           }
           if (snapshot.hasError ||
               snapshot.data == null ||
@@ -66,27 +61,18 @@ class _LocalisationsDesGarsState extends State<LocalisationsDesGars> {
                 children: [
                   Icon(
                     Icons.wifi_off_outlined,
-                    color: c.homeButtonPrimary.withValues(alpha:0.3),
+                    color: Nuit.bleuClair.withValues(alpha: 0.5),
                     size: 48,
                   ),
                   const SizedBox(height: 12),
-                  Text(
-                    'Aucune donnée disponible',
-                    style: TextStyle(
-                      color: c.homeTextPrimary,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
+                  Text('Aucune donnée disponible', style: Nuit.corps(15)),
                 ],
               ),
             );
           }
 
           return ListView.builder(
-            padding: EdgeInsets.symmetric(
-              horizontal: screenWidth * 0.04,
-              vertical: 12,
-            ),
+            padding: EdgeInsets.fromLTRB(16, 8, 16, Nuit.margeBas(context)),
             itemCount: snapshot.data!.length,
             itemBuilder: (context, index) {
               final info = snapshot.data![index];
@@ -97,7 +83,6 @@ class _LocalisationsDesGarsState extends State<LocalisationsDesGars> {
                   info['ville'],
                   info['description'],
                   info['telephone'],
-                  screenWidth,
                 ),
               );
             },
@@ -112,89 +97,97 @@ class _LocalisationsDesGarsState extends State<LocalisationsDesGars> {
     String ville,
     String description,
     String telephone,
-    double screenWidth,
   ) {
-    final c = Config.colors;
-
     return Container(
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: c.homeCardBackground,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: c.homeBordurePetiteCarte, width: 1),
+        color: Nuit.carte,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: Nuit.bordure),
       ),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // ── Header gare ───────────────────────────────────────────
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-            decoration: BoxDecoration(
-              color: c.homeButtonPrimary.withValues(alpha:0.08),
-              borderRadius: const BorderRadius.only(
-                topLeft: Radius.circular(16),
-                topRight: Radius.circular(16),
+          Row(
+            children: [
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: Nuit.sombre
+                      ? Nuit.bleuMvst.withValues(alpha: 0.25)
+                      : Nuit.bleuMvst,
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: Nuit.bleuClair.withValues(
+                      alpha: Nuit.sombre ? 0.40 : 1,
+                    ),
+                  ),
+                ),
+                child: Icon(
+                  Icons.location_on_outlined,
+                  color: Nuit.sombre ? Nuit.bleuClair : Colors.white,
+                  size: 19,
+                ),
               ),
-            ),
-            child: Row(
-              children: [
-                Icon(Icons.location_on, color: c.homeButtonPrimary, size: 18),
-                const SizedBox(width: 8),
-                Text(
-                  ville,
-                  style: TextStyle(
-                    color: c.homeButtonPrimary,
-                    fontWeight: FontWeight.bold,
-                    fontSize: screenWidth * 0.038,
-                  ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('GARE', style: Nuit.mono(10, Nuit.etiquette)),
+                    const SizedBox(height: 2),
+                    Text(
+                      ville,
+                      overflow: TextOverflow.ellipsis,
+                      style: Nuit.titre(17),
+                    ),
+                  ],
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
-          // ── Description ───────────────────────────────────────────
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  description,
-                  maxLines: 4,
-                  style: TextStyle(
-                    color: c.homeTextPrimary.withValues(alpha:0.75),
-                    fontSize: screenWidth * 0.032,
-                    height: 1.5,
-                  ),
+          const SizedBox(height: 12),
+          Text(
+            description,
+            maxLines: 4,
+            style: Nuit.corps(
+              13,
+              poids: FontWeight.w400,
+              couleur: Nuit.texteDoux,
+            ).copyWith(height: 1.5),
+          ),
+          const SizedBox(height: 14),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed: () async {
+                FlutterDirectCallerPlugin.callNumber(telephone);
+              },
+              icon: Icon(
+                Icons.phone_outlined,
+                color: Nuit.sombre ? Nuit.jaune : Nuit.surJaune,
+                size: 17,
+              ),
+              label: Text(
+                'Appeler la gare',
+                style: Nuit.corps(
+                  14,
+                  couleur: Nuit.sombre ? Nuit.jauneTexte : Nuit.surJaune,
                 ),
-                const SizedBox(height: 12),
-                SizedBox(
-                  width: double.infinity,
-                  child: ElevatedButton.icon(
-                    onPressed: () async {
-                      FlutterDirectCallerPlugin.callNumber(telephone);
-                    },
-                    icon: Icon(
-                      Icons.phone_outlined,
-                      color: Config.colors.homeAccent,
-                      size: 16,
-                    ),
-                    label: Text(
-                      'Appeler la gare',
-                      style: TextStyle(
-                        color: Config.colors.homeAccent,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: c.homeButtonPrimary,
-                      elevation: 0,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      padding: const EdgeInsets.symmetric(vertical: 10),
-                    ),
-                  ),
+              ),
+              style: OutlinedButton.styleFrom(
+                backgroundColor: Nuit.sombre
+                    ? Nuit.jaune.withValues(alpha: 0.10)
+                    : Nuit.jaune,
+                side: BorderSide(
+                  color: Nuit.jaune.withValues(alpha: Nuit.sombre ? 0.45 : 1),
                 ),
-              ],
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                padding: const EdgeInsets.symmetric(vertical: 12),
+              ),
             ),
           ),
         ],

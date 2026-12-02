@@ -2,14 +2,13 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
-import 'package:mvst/config/config.dart';
 import 'package:mvst/mes_services/mesFonctions.dart';
+import 'package:mvst/screens/design_nuit.dart';
 import 'package:mvst/screens/detailsTickets.dart';
 import 'package:mvst/services/api_client.dart';
 
 class TableauDeTickets extends StatefulWidget {
-  const TableauDeTickets({Key? key, required this.idUtilisateur})
-    : super(key: key);
+  const TableauDeTickets({super.key, required this.idUtilisateur});
   final String idUtilisateur;
 
   @override
@@ -118,15 +117,16 @@ class _TableauDeTicketsState extends State<TableauDeTickets> {
 
   @override
   Widget build(BuildContext context) {
-    final c = Config.colors;
     final double w = MediaQuery.of(context).size.width;
+    final double basListe = Nuit.margeBas(context);
 
     return Scaffold(
-      backgroundColor: c.homeBackground,
-      body: SafeArea(
-        child: Column(
-          children: [
-            Row(
+      backgroundColor: Colors.transparent,
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
+            child: Row(
               children: [
                 Expanded(
                   child: _buildSearchField(
@@ -146,139 +146,142 @@ class _TableauDeTicketsState extends State<TableauDeTickets> {
                 ),
               ],
             ),
-            Expanded(
-              child: _isLoading
-                  ? Center(
-                      child: CircularProgressIndicator(
-                        color: c.homeButtonPrimary,
-                      ),
-                    )
-                  : donnees.isEmpty
-                  ? Center(
+          ),
+          Expanded(
+            child: _isLoading
+                ? Center(child: CircularProgressIndicator(color: Nuit.jaune))
+                : donnees.isEmpty
+                ? Center(
+                    child: Padding(
+                      padding: EdgeInsets.only(bottom: basListe),
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(
-                            Icons.history,
-                            color: c.homeButtonPrimary.withValues(alpha: 0.3),
-                            size: 64,
-                          ),
-                          const SizedBox(height: 16),
-                          Text(
-                            'Aucun ticket',
-                            style: TextStyle(
-                              color: c.homeTextPrimary,
-                              fontWeight: FontWeight.bold,
-                              fontSize: w * 0.041,
+                          Container(
+                            width: 88,
+                            height: 88,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: Nuit.jaune.withValues(alpha: 0.08),
+                              border: Border.all(
+                                color: Nuit.jaune.withValues(alpha: 0.35),
+                              ),
                             ),
+                            child: Icon(
+                              Icons.history_rounded,
+                              color: Nuit.jaune,
+                              size: 40,
+                            ),
+                          ),
+                          const SizedBox(height: 18),
+                          Text('Aucun ticket', style: Nuit.titre(20)),
+                          const SizedBox(height: 6),
+                          Text(
+                            'HISTORIQUE VIDE',
+                            style: Nuit.mono(11, Nuit.etiquette),
                           ),
                         ],
                       ),
-                    )
-                  : SingleChildScrollView(
-                      controller: _scrollController,
-                      child: SizedBox(
-                        width: double.infinity,
-                        child: Theme(
-                          data: Theme.of(context).copyWith(
-                            cardColor: c.homeCardBackground,
-                            dividerColor: c.homeBordurePetiteCarte,
-                            dataTableTheme: DataTableThemeData(
-                              headingTextStyle: TextStyle(
-                                color: c.homeButtonPrimary,
-                                fontWeight: FontWeight.bold,
-                                fontSize: w * 0.033,
-                              ),
-                              dataTextStyle: TextStyle(
-                                color: c.homeTextPrimary,
-                                fontSize: w * 0.033,
-                              ),
+                    ),
+                  )
+                : SingleChildScrollView(
+                    controller: _scrollController,
+                    padding: EdgeInsets.fromLTRB(12, 4, 12, basListe),
+                    child: SizedBox(
+                      width: double.infinity,
+                      child: Theme(
+                        data: Theme.of(context).copyWith(
+                          cardColor: Colors.transparent,
+                          canvasColor: Nuit.surface,
+                          dividerColor: Nuit.bordure,
+                          iconTheme: IconThemeData(color: Nuit.jaune),
+                          colorScheme: Theme.of(context).colorScheme.copyWith(
+                            primary: Nuit.jaune,
+                            surface: Nuit.surface,
+                            onSurface: Nuit.texteDoux,
+                            onSurfaceVariant: Nuit.jaune,
+                          ),
+                          textTheme: Theme.of(context).textTheme.copyWith(
+                            bodySmall: Nuit.corps(
+                              12,
+                              poids: FontWeight.w500,
+                              couleur: Nuit.texteDoux,
+                            ),
+                            titleLarge: Nuit.titre(16),
+                          ),
+                          cardTheme: CardThemeData(
+                            color: Nuit.carte,
+                            elevation: 0,
+                            margin: EdgeInsets.zero,
+                            surfaceTintColor: Colors.transparent,
+                            clipBehavior: Clip.antiAlias,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(22),
+                              side: BorderSide(color: Nuit.bordure),
                             ),
                           ),
-                          child: PaginatedDataTable(
-                            header: Text(
-                              textAlign: TextAlign.center,
-                              'Nombre total de tickets : $_total',
-                              style: TextStyle(
-                                color: c.homeButtonPrimary,
-                                fontWeight: FontWeight.bold,
-                                fontSize: w * 0.038,
-                              ),
+                          dataTableTheme: DataTableThemeData(
+                            headingRowColor: WidgetStatePropertyAll(
+                              Nuit.sombre
+                                  ? Nuit.voile(0.04)
+                                  : const Color(0xFFEAF2FD),
                             ),
-                            horizontalMargin: 10,
-                            columnSpacing: 16,
-                            showFirstLastButtons: true,
-                            columns: [
-                              DataColumn(
-                                label: Text(
-                                  'Date',
-                                  style: TextStyle(
-                                    color: c.homeButtonPrimary,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                              ),
-                              DataColumn(
-                                label: Text(
-                                  'Heure',
-                                  style: TextStyle(
-                                    color: c.homeButtonPrimary,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                              ),
-                              DataColumn(
-                                label: Text(
-                                  'Départ',
-                                  style: TextStyle(
-                                    color: c.homeButtonPrimary,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                              ),
-                              DataColumn(
-                                label: Text(
-                                  'Destination',
-                                  style: TextStyle(
-                                    color: c.homeButtonPrimary,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                              ),
-                              DataColumn(
-                                label: Text(
-                                  'Place',
-                                  style: TextStyle(
-                                    color: c.homeButtonPrimary,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                              ),
-                              DataColumn(
-                                label: Text(
-                                  'Tarif',
-                                  style: TextStyle(
-                                    color: c.homeButtonPrimary,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                              ),
-                            ],
-                            rowsPerPage: _rowsPerPage,
-                            availableRowsPerPage: const [5, 10, 20, 50, 100],
-                            onRowsPerPageChanged: (int? value) {
-                              if (value != null) {
-                                setState(() => _rowsPerPage = value);
-                              }
-                            },
-                            source: TicketDataSource(donnees, context),
+                            headingTextStyle: Nuit.mono(
+                              10.5,
+                              Nuit.sombre ? Nuit.etiquette : Nuit.bleuMvst,
+                            ),
+                            dataTextStyle: Nuit.corps(
+                              w * 0.033,
+                              poids: FontWeight.w500,
+                            ),
+                            dividerThickness: 0.6,
                           ),
+                        ),
+                        child: PaginatedDataTable(
+                          header: Text(
+                            textAlign: TextAlign.center,
+                            'Nombre total de tickets : $_total',
+                            style: Nuit.titre(
+                              w * 0.038,
+                              couleur: Nuit.sombre
+                                  ? Nuit.jauneTexte
+                                  : Nuit.bleuMvst,
+                            ),
+                          ),
+                          horizontalMargin: 10,
+                          columnSpacing: 16,
+                          showFirstLastButtons: true,
+                          arrowHeadColor: Nuit.jaune,
+                          columns: [
+                            for (final titre in const [
+                              'DATE',
+                              'HEURE',
+                              'DÉPART',
+                              'DESTINATION',
+                              'PLACE',
+                              'TARIF',
+                            ])
+                              DataColumn(
+                                label: Text(
+                                  titre,
+                                  style: Nuit.mono(10.5, Nuit.etiquette),
+                                ),
+                              ),
+                          ],
+                          rowsPerPage: _rowsPerPage,
+                          availableRowsPerPage: const [5, 10, 20, 50, 100],
+                          onRowsPerPageChanged: (int? value) {
+                            if (value != null) {
+                              setState(() => _rowsPerPage = value);
+                            }
+                          },
+                          source: TicketDataSource(donnees, context),
                         ),
                       ),
                     ),
-            ),
-          ],
-        ),
+                  ),
+          ),
+        ],
       ),
     );
   }
@@ -289,37 +292,35 @@ class _TableauDeTicketsState extends State<TableauDeTickets> {
     required IconData icon,
     required double w,
   }) {
+    final bordure = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(16),
+      borderSide: BorderSide(color: Nuit.bordure),
+    );
     return Padding(
-      padding: const EdgeInsets.only(
-        top: 8.0,
-        left: 4.0,
-        bottom: 8.0,
-        right: 4.0,
-      ),
+      padding: const EdgeInsets.symmetric(vertical: 8.0, horizontal: 4.0),
       child: TextField(
         controller: controller,
         onChanged: (_) => _filtrer(),
-        style: TextStyle(fontSize: w * 0.031, fontWeight: FontWeight.bold),
+        cursorColor: Nuit.jaune,
+        style: Nuit.corps(w * 0.031),
         decoration: InputDecoration(
           hintText: hint,
-          hintStyle: TextStyle(
-            color: Config.colors.homeTextPrimary.withValues(alpha: 0.4),
-            fontSize: w * 0.031,
-            fontWeight: FontWeight.w500,
+          hintStyle: Nuit.corps(
+            w * 0.031,
+            poids: FontWeight.w500,
+            couleur: Nuit.etiquette.withValues(alpha: 0.7),
           ),
-          prefixIcon: Icon(
-            icon,
-            color: Config.colors.homeButtonPrimary,
-            size: 16,
-          ),
+          prefixIcon: Icon(icon, color: Nuit.jaune, size: 16),
           filled: true,
+          fillColor: Nuit.carte,
           contentPadding: const EdgeInsets.symmetric(
-            vertical: 2,
+            vertical: 12,
             horizontal: 2,
           ),
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(12),
-            borderSide: BorderSide.none,
+          border: bordure,
+          enabledBorder: bordure,
+          focusedBorder: bordure.copyWith(
+            borderSide: BorderSide(color: Nuit.jaune.withValues(alpha: 0.7)),
           ),
         ),
       ),
@@ -348,21 +349,30 @@ class TicketDataSource extends DataTableSource {
     DateTime date = parseDate(ticket['date'].toString());
     String formattedDate = DateFormat('dd MMM yyyy', 'fr_FR').format(date);
 
-    final TextStyle style = TextStyle(
-      fontSize: 13,
-      color: isVip ? const Color(0xFFB8860B) : null,
-      fontWeight: isVip ? FontWeight.bold : FontWeight.normal,
-    );
+    // Texte blanc partout ; le VIP est signalé par une petite icône.
+    final TextStyle style = Nuit.corps(13, poids: FontWeight.w500);
 
     return DataRow.byIndex(
       index: index,
       color: WidgetStateProperty.resolveWith<Color?>((states) {
-        if (isVip) return const Color(0xFFFFFDE7);
-        return index.isEven ? Colors.white : const Color(0xFFF8FBFF);
+        return index.isEven ? Colors.transparent : Nuit.voile(0.03);
       }),
       cells: [
         DataCell(
-          Text(formattedDate, style: style),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (isVip) ...[
+                Icon(
+                  Icons.workspace_premium_outlined,
+                  size: 14,
+                  color: Nuit.jaune,
+                ),
+                const SizedBox(width: 4),
+              ],
+              Text(formattedDate, style: style),
+            ],
+          ),
           onTap: () => _onTapRow(ticket, id, typeVoyage),
         ),
         DataCell(

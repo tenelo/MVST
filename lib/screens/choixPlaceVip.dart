@@ -5,7 +5,6 @@ import 'dart:convert';
 import 'package:mvst/mes_services/mesFonctions.dart';
 import 'package:mvst/screens/choixPlace.dart';
 import 'package:socket_io_client_new/socket_io_client_new.dart' as io;
-import 'package:badges/badges.dart' as badges;
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:mvst/bloc/bloc.dart';
@@ -13,24 +12,38 @@ import 'package:mvst/bloc/event.dart';
 import 'package:mvst/bloc/state.dart';
 import 'package:mvst/config/config.dart';
 import 'package:mvst/mes_services/auth_service.dart';
-import 'package:mvst/models/models.dart';
+import 'package:mvst/screens/design_nuit.dart';
 import 'package:mvst/screens/listeTicketAvantpaiement.dart';
+import 'package:mvst/models/models.dart';
 import 'package:mvst/services/api_client.dart';
 import 'package:mvst/services/compte_a_rebours.dart';
 import 'package:mvst/services/token_storage.dart';
 
 /// Agrandissement des fauteuils VIP (1.0 = taille d'origine).
-/// Les fauteuils, accoudoirs, dossiers et numéros grandissent ensemble ;
-/// la taille du car ne change pas.
 const double _agrandissementVip = 1.10;
 
-// ── Couleurs VIP ───────────────────────────────────
-const Color _vipOr = Color(0xFF00D87E);
-const Color _vipFond = Color.fromARGB(255, 255, 255, 255);
-const Color _vipSiege = Color.fromARGB(255, 227, 246, 237);
-const Color _vipSiegeSelectionne = Color(0xFF00D87E);
-const Color _vipSiegeReserve = Color.fromARGB(255, 198, 197, 197);
-const Color _vipMaPlace = Color.fromARGB(255, 117, 250, 2);
+// Couleurs VIP : bleu nuit et or champagne.
+Color get _vipOr => Nuit.jaune;
+const Color _vipNuit = Color(0xFF0F1E3A);
+const Color _vipChampagne = Color(0xFFF3DCA0);
+// Thème clair : libre bleu nuit, ma place ivoire à liseré or (inverse en sombre).
+Color get _vipSiege =>
+    Nuit.sombre ? const Color(0xFF1C2B47) : const Color(0xFF203A66);
+Color get _vipMaPlace => Nuit.sombre ? const Color(0xFFE9C46A) : Colors.white;
+Color get _vipSiegePris =>
+    Nuit.sombre ? const Color(0xFF2A2F3A) : const Color(0xFFE7E1D3);
+Color get _vipNumeroPris =>
+    Nuit.sombre ? const Color(0xFF6E7684) : const Color(0xFF9C937F);
+Color get _vipCoussinPris =>
+    Nuit.sombre ? const Color(0xFF3A404B) : const Color(0xFFEFEAE0);
+Color get _vipSiegeReserve =>
+    Nuit.sombre ? const Color(0xFF3C424C) : const Color(0xFFC9CDD3);
+Color get _vipCoussinReserve =>
+    Nuit.sombre ? const Color(0xFF4A515C) : const Color(0xFFDDE0E4);
+Color get _vipAccoudoir => const Color(0xFFD4B160);
+Color get _vipChauffeur => const Color(0xFF3B4A63);
+Color get _vipFondCar =>
+    Nuit.sombre ? Nuit.voile(0.05) : const Color(0xFFFBF7EE);
 
 class ChoixPlacesVip extends StatefulWidget {
   const ChoixPlacesVip({
@@ -110,10 +123,7 @@ class _ChoixPlacesVipState extends State<ChoixPlacesVip> {
         'numerosDePlace': _selectedSeats.toList(),
       });
     }
-    // Si le socket est deja deconnecte a ce stade, le serveur a deja
-    // libere les places via gererDeconnexion au moment de la
-    // deconnexion (voir mvst-socket/handlers/places.js) — plus besoin
-    // d'appel de secours ici.
+    // Socket déjà déconnecté : le serveur a libéré les places.
     socket.off('places_chargees');
     socket.off('place_prise');
     socket.off('place_liberee');
@@ -128,8 +138,7 @@ class _ChoixPlacesVipState extends State<ChoixPlacesVip> {
     super.dispose();
   }
 
-  // Appelé par le compte à rebours partagé quand il atteint zéro, quel que
-  // soit l'écran affiché (choix des places, Tickets ou récapitulatif).
+  // Appelé quand le compte à rebours partagé atteint zéro.
   void _surExpiration() {
     if (!mounted) return;
     if (_selectedSeats.isNotEmpty && socket.connected) {
@@ -154,8 +163,7 @@ class _ChoixPlacesVipState extends State<ChoixPlacesVip> {
     socket.offAny();
     socket.disconnect();
 
-    // Ferme tout le parcours (dialogues, récapitulatif, Tickets, cet écran)
-    // pour revenir à l'écran d'avant le choix des places.
+    // Revient à l'écran d'avant le choix des places.
     final navigator = Navigator.of(context);
     final maRoute = ModalRoute.of(context);
     if (maRoute != null && maRoute.isActive) {
@@ -303,18 +311,14 @@ class _ChoixPlacesVipState extends State<ChoixPlacesVip> {
         'moisAnnee': widget.moisAnnee,
         'annee': widget.annee,
       });
-      // Resynchronise l'etat complet des places : pendant la coupure,
-      // d'autres clients ont pu prendre ou liberer des sieges sans que
-      // ce client le sache (aucun evenement temps reel recu hors ligne).
+      // Recharge les places, elles ont pu changer pendant la coupure.
       _chargerPlacesViaHttp();
     });
 
     socket.onDisconnect((_) {});
 
     socket.connect();
-    // Filet : si le socket est deja connecte a ce stade (cas ou onConnect
-    // ne se redeclenche pas), on rejoint la room explicitement. Le serveur
-    // gere les rejoins multiples sans probleme.
+    // Déjà connecté : onConnect ne se relance pas, on rejoint la room ici.
     if (socket.connected) {
       rejoindreLaRoom();
     }
@@ -351,12 +355,7 @@ class _ChoixPlacesVipState extends State<ChoixPlacesVip> {
         'numeroDePlace': numero,
         'typeVoyage': widget.typeVoyage,
       });
-      // Filet de sécurité : si aucune réponse serveur (place_confirmee /
-      // place_echec / liberation_echec) n'arrive dans ce délai — cas d'une
-      // déconnexion survenant juste après cet emit, où la réponse ne peut
-      // plus jamais nous parvenir — on débloque le siège localement pour
-      // qu'il redevienne tapable. En fonctionnement normal, la réponse
-      // arrive bien avant ce délai et ce timer ne fait rien.
+      // Sans réponse du serveur, on débloque le siège après 15 s.
       Future.delayed(const Duration(seconds: 15), () {
         if (!mounted) return;
         if (_loadingSeats.contains(numero)) {
@@ -395,35 +394,10 @@ class _ChoixPlacesVipState extends State<ChoixPlacesVip> {
         ),
       );
     } else {
-      showDialog(
-        context: context,
-        builder: (BuildContext context) {
-          return AlertDialog(
-            backgroundColor: Colors.white,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
-            ),
-            title: const Center(
-              child: Text(
-                'Aucune place',
-                style: TextStyle(color: _vipOr, fontWeight: FontWeight.bold),
-              ),
-            ),
-            content: const Text(
-              'Vous n\'avez choisi aucune place.',
-              style: TextStyle(color: Colors.black54),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(context).pop(),
-                child: const Text(
-                  'OK',
-                  style: TextStyle(color: _vipOr, fontWeight: FontWeight.bold),
-                ),
-              ),
-            ],
-          );
-        },
+      afficherDialogueNuit(
+        context,
+        titre: 'Aucune place',
+        message: 'Vous n\'avez choisi aucune place.',
       );
     }
   }
@@ -448,230 +422,180 @@ class _ChoixPlacesVipState extends State<ChoixPlacesVip> {
 
   @override
   Widget build(BuildContext context) {
-    final c = Config.colors;
     final double screenWidth = MediaQuery.of(context).size.width;
-    final double screenHeight = MediaQuery.of(context).size.height;
 
     return Scaffold(
-      backgroundColor: _vipFond,
-      appBar: AppBar(
-        toolbarHeight: screenHeight * 0.06,
-        iconTheme: IconThemeData(color: c.homeAccent),
-        backgroundColor: c.vertB,
-        elevation: 0,
-        centerTitle: true,
-        title: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.star, color: _vipOr, size: 14),
-            const SizedBox(width: 6),
-            // Titre complet : rétrécit si la place manque, jamais coupé.
-            Flexible(
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  "${widget.depart} → ${widget.destination}  ${widget.heure} h",
-                  style: TextStyle(
-                    color: _vipOr,
-                    fontWeight: FontWeight.bold,
-                    fontSize: screenWidth * 0.038,
-                  ),
-                ),
-              ),
-            ),
-          ],
+      backgroundColor: Nuit.fond,
+      appBar: Nuit.barre(
+        hauteur: 52,
+        titre: EnTeteTrajet(
+          trajet: '${widget.depart} → ${widget.destination}',
+          detail: '${formaterHeure(widget.heure)} h · VIP',
         ),
-        actions: [
-          TempsRestant(
-            couleur: c.homeAccent,
-            taillePolice: screenWidth * 0.040,
-            margeDroite: screenWidth * 0.02,
-          ),
-          BlocBuilder<BlocCompteur, CompteurState>(
-            builder: (context, state) {
-              return IconButton(
-                onPressed: () => _naviguerVersTickets(context, state),
-                icon: badges.Badge(
-                  badgeStyle: const badges.BadgeStyle(badgeColor: _vipOr),
-                  badgeAnimation: const badges.BadgeAnimation.fade(),
-                  position: badges.BadgePosition.topEnd(top: -12, end: -10),
-                  badgeContent: Text(
-                    "${state.tickets}",
-                    style: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                      color: _vipFond,
-                    ),
-                  ),
-                  child: const Icon(Icons.receipt_outlined, color: _vipOr),
-                ),
-              );
-            },
-          ),
-        ],
+        actions: const [PiluleTemps()],
       ),
       body: _isLoading
-          ? const Center(child: CircularProgressIndicator(color: _vipOr))
+          ? Center(child: CircularProgressIndicator(color: _vipOr))
           : Container(
-              color: const Color(0xFFF0FBF5),
+              color: Nuit.fond,
               child: Center(
-                child: SingleChildScrollView(
-                  child: SizedBox(
-                    width: petitEcran ? screenWidth * 0.72 : screenWidth * 0.76,
-                    child: Padding(
-                      padding: const EdgeInsets.all(4.0),
-                      child: Container(
-                        decoration: BoxDecoration(
-                          border: Border.all(color: _vipOr, width: 1.5),
-                          borderRadius: const BorderRadius.all(
-                            Radius.circular(50),
-                          ),
-                          color: const Color.fromARGB(255, 227, 252, 237),
-                        ),
-                        child: Padding(
-                          padding: const EdgeInsets.only(top: 4.0),
-                          child: Column(
-                            children: [
-                              // ── CORPS DU BUS 2+2 ─────────────────────────
-                              Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  // ── RANGÉE GAUCHE ─────────────────────────
-                                  Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      // Dernière rangée (dans la même colonne
-                                      // pour être alignée sur les autres).
-                                      _rangee2([50, 49]),
-                                      _rangee2([41, 42]),
-                                      _rangee2([37, 38]),
-                                      _rangee2([33, 34]),
-                                      _rangee2([29, 30]),
-                                      Padding(
-                                        padding: const EdgeInsets.only(
-                                          right: 8.0,
-                                          bottom: 8.0,
-                                          left: 8.0,
-                                        ),
-                                        child: porte(),
-                                      ),
-                                      _rangee2([25, 26]),
-                                      _rangee2([21, 22]),
-                                      _rangee2([17, 18]),
-                                      _rangee2([13, 14]),
-                                      _rangee2([9, 10]),
-                                      _rangee2([5, 6]),
-                                      Row(
-                                        children: [
-                                          PlacesVipReservees(numero: 1),
-                                          PlacesVipReservees(numero: 2),
-                                        ],
-                                      ),
-                                      Padding(
-                                        padding: const EdgeInsets.only(
-                                          left: 10,
-                                          top: 10.0,
-                                        ),
-                                        child: porte(),
-                                      ),
-                                    ],
+                child: Column(
+                  children: [
+                    LegendePlaces(
+                      libre: _vipSiege,
+                      maPlace: _vipMaPlace,
+                      prise: _vipSiegePris,
+                      reservee: _vipSiegeReserve,
+                    ),
+                    Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.topCenter,
+                          child: SizedBox(
+                            width: petitEcran
+                                ? screenWidth * 0.72
+                                : screenWidth * 0.76,
+                            child: Padding(
+                              padding: const EdgeInsets.all(4.0),
+                              child: Container(
+                                decoration: BoxDecoration(
+                                  border: Border.all(
+                                    color: _vipAccoudoir.withValues(alpha: 0.6),
                                   ),
-
-                                  // ── COULOIR ───────────────────────────────
-                                  SizedBox(width: screenWidth * 0.09),
-
-                                  // ── RANGÉE DROITE ─────────────────────────
-                                  Column(
-                                    crossAxisAlignment: CrossAxisAlignment.end,
+                                  borderRadius: const BorderRadius.all(
+                                    Radius.circular(50),
+                                  ),
+                                  color: _vipFondCar,
+                                ),
+                                child: Padding(
+                                  padding: const EdgeInsets.only(top: 4.0),
+                                  child: Column(
                                     children: [
-                                      // Dernière rangée.
-                                      _rangee2([48, 47]),
-                                      _rangee2([45, 46]),
-                                      _rangee2([43, 44]),
-                                      _rangee2([39, 40]),
-                                      _rangee2([35, 36]),
-                                      _rangee2([31, 32]),
-                                      const SizedBox(height: 4),
-                                      _rangee2([27, 28]),
-                                      _rangee2([23, 24]),
-                                      _rangee2([19, 20]),
-                                      _rangee2([15, 16]),
-                                      _rangee2([11, 12]),
-                                      _rangee2([7, 8]),
+                                      // ── CORPS DU BUS 2+2 ─────────────────────────
                                       Row(
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.center,
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
                                         children: [
-                                          PlacesVipReservees(numero: 3),
-                                          PlacesVipReservees(numero: 4),
-                                        ],
-                                      ),
-                                      Row(
-                                        children: [
-                                          const SizedBox(width: 10),
-                                          PlacesVipChauffeur(),
-                                        ],
-                                      ),
-                                      Padding(
-                                        padding: const EdgeInsets.only(
-                                          top: 4.0,
-                                        ),
-                                        child: Container(
-                                          height: screenWidth * 0.10,
-                                          width: screenWidth * 0.13,
-                                          decoration: const BoxDecoration(
-                                            image: DecorationImage(
-                                              image: AssetImage(
-                                                'assets/images/volant4_sf.png',
+                                          // ── RANGÉE GAUCHE ─────────────────────────
+                                          Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              // Dernière rangée, alignée sur les autres.
+                                              _rangee2([50, 49]),
+                                              _rangee2([41, 42]),
+                                              _rangee2([37, 38]),
+                                              _rangee2([33, 34]),
+                                              _rangee2([29, 30]),
+                                              Padding(
+                                                padding: const EdgeInsets.only(
+                                                  right: 8.0,
+                                                  bottom: 8.0,
+                                                  left: 8.0,
+                                                ),
+                                                child: porte(),
                                               ),
-                                              fit: BoxFit.contain,
-                                            ),
+                                              _rangee2([25, 26]),
+                                              _rangee2([21, 22]),
+                                              _rangee2([17, 18]),
+                                              _rangee2([13, 14]),
+                                              _rangee2([9, 10]),
+                                              _rangee2([5, 6]),
+                                              Row(
+                                                children: [
+                                                  PlacesVipReservees(numero: 1),
+                                                  PlacesVipReservees(numero: 2),
+                                                ],
+                                              ),
+                                              Padding(
+                                                padding: const EdgeInsets.only(
+                                                  left: 10,
+                                                  top: 10.0,
+                                                ),
+                                                child: porte(),
+                                              ),
+                                            ],
                                           ),
-                                        ),
+
+                                          // ── COULOIR ───────────────────────────────
+                                          SizedBox(width: screenWidth * 0.09),
+
+                                          // ── RANGÉE DROITE ─────────────────────────
+                                          Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.end,
+                                            children: [
+                                              // Dernière rangée.
+                                              _rangee2([48, 47]),
+                                              _rangee2([45, 46]),
+                                              _rangee2([43, 44]),
+                                              _rangee2([39, 40]),
+                                              _rangee2([35, 36]),
+                                              _rangee2([31, 32]),
+                                              const SizedBox(height: 4),
+                                              _rangee2([27, 28]),
+                                              _rangee2([23, 24]),
+                                              _rangee2([19, 20]),
+                                              _rangee2([15, 16]),
+                                              _rangee2([11, 12]),
+                                              _rangee2([7, 8]),
+                                              Row(
+                                                children: [
+                                                  PlacesVipReservees(numero: 3),
+                                                  PlacesVipReservees(numero: 4),
+                                                ],
+                                              ),
+                                              Row(
+                                                children: [
+                                                  const SizedBox(width: 10),
+                                                  PlacesVipChauffeur(),
+                                                ],
+                                              ),
+                                              Padding(
+                                                padding: const EdgeInsets.only(
+                                                  top: 4.0,
+                                                ),
+                                                child: Container(
+                                                  height: screenWidth * 0.10,
+                                                  width: screenWidth * 0.13,
+                                                  decoration: const BoxDecoration(
+                                                    image: DecorationImage(
+                                                      image: AssetImage(
+                                                        'assets/images/volant4_sf.png',
+                                                      ),
+                                                      fit: BoxFit.contain,
+                                                    ),
+                                                  ),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ],
                                       ),
                                     ],
                                   ),
-                                ],
+                                ),
                               ),
-                            ],
+                            ),
                           ),
                         ),
                       ),
                     ),
-                  ),
+                  ],
                 ),
               ),
             ),
-      floatingActionButton: BlocBuilder<BlocCompteur, CompteurState>(
-        builder: (context, state) {
-          return badges.Badge(
-            badgeStyle: const badges.BadgeStyle(
-              badgeColor: _vipFond,
-              padding: EdgeInsets.all(6),
-            ),
-            badgeAnimation: const badges.BadgeAnimation.fade(),
-            position: badges.BadgePosition.topEnd(top: -10, end: -6),
-            badgeContent: Text(
-              '${state.tickets}',
-              style: const TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.bold,
-                color: _vipOr,
-              ),
-            ),
-            child: FloatingActionButton(
-              backgroundColor: _vipOr,
-              onPressed: () => _naviguerVersTickets(context, state),
-              child: Text(
-                'Valider',
-                style: TextStyle(
-                  color: _vipFond,
-                  fontSize: screenWidth * 0.035,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ),
-          );
-        },
+      bottomNavigationBar: BlocBuilder<BlocCompteur, CompteurState>(
+        builder: (context, state) => RecapSelection(
+          places: (_selectedSeats.toList()..sort()),
+          prixUnitaire: widget.prixDuBillet,
+          vip: true,
+          onValider: () => _naviguerVersTickets(context, state),
+        ),
       ),
     );
   }
@@ -703,14 +627,23 @@ class PlacesVip extends StatelessWidget {
     final Color couleur = isSelected
         ? _vipMaPlace
         : isOccupied
-        ? _vipSiegeSelectionne
+        ? _vipSiegePris
         : _vipSiege;
 
     final Color textColor = isSelected
-        ? Colors.black87
+        ? _vipNuit
         : isOccupied
-        ? Colors.white
-        : const Color(0xFF006B3C);
+        ? _vipNumeroPris
+        : _vipChampagne;
+    final Color couleurCoussin = isSelected
+        ? (Nuit.sombre ? _vipNuit : _vipAccoudoir)
+        : isOccupied
+        ? _vipCoussinPris
+        : (Nuit.sombre ? _vipAccoudoir : const Color(0xFFE9C46A));
+    // Liseré or : sur ma place en clair, sur les places libres en sombre.
+    final bool avecLisere = Nuit.sombre
+        ? !isSelected && !isOccupied
+        : isSelected;
 
     return GestureDetector(
       onTap: onTap,
@@ -723,10 +656,7 @@ class PlacesVip extends StatelessWidget {
               SizedBox(
                 height: siegeSize,
                 width: siegeSize,
-                child: const CircularProgressIndicator(
-                  color: _vipOr,
-                  strokeWidth: 2,
-                ),
+                child: CircularProgressIndicator(color: _vipOr, strokeWidth: 2),
               )
             else
               Card(
@@ -735,8 +665,10 @@ class PlacesVip extends StatelessWidget {
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(8),
                   side: BorderSide(
-                    color: isOccupied ? Colors.transparent : _vipOr,
-                    width: 0.5,
+                    color: avecLisere
+                        ? _vipAccoudoir.withValues(alpha: 0.55)
+                        : Colors.transparent,
+                    width: 0.8,
                   ),
                 ),
                 child: SizedBox(
@@ -757,7 +689,7 @@ class PlacesVip extends StatelessWidget {
             Positioned(
               left: -screenWidth * 0.005 * _agrandissementVip,
               child: Card(
-                color: _vipOr,
+                color: couleurCoussin,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(14),
                 ),
@@ -770,7 +702,7 @@ class PlacesVip extends StatelessWidget {
             Positioned(
               right: -screenWidth * 0.005 * _agrandissementVip,
               child: Card(
-                color: _vipOr,
+                color: couleurCoussin,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(14),
                 ),
@@ -783,7 +715,7 @@ class PlacesVip extends StatelessWidget {
             Positioned(
               top: -screenWidth * 0.008 * _agrandissementVip,
               child: Card(
-                color: _vipOr,
+                color: couleurCoussin,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(14),
                 ),
@@ -829,8 +761,8 @@ class PlacesVipReservees extends StatelessWidget {
               child: Center(
                 child: Text(
                   numero.toString(),
-                  style: const TextStyle(
-                    color: Colors.white,
+                  style: TextStyle(
+                    color: Nuit.texteDoux,
                     fontWeight: FontWeight.bold,
                   ),
                 ),
@@ -840,7 +772,7 @@ class PlacesVipReservees extends StatelessWidget {
           Positioned(
             left: -screenWidth * 0.005 * _agrandissementVip,
             child: Card(
-              color: _vipOr,
+              color: _vipCoussinReserve,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(14),
               ),
@@ -853,7 +785,7 @@ class PlacesVipReservees extends StatelessWidget {
           Positioned(
             right: -screenWidth * 0.005 * _agrandissementVip,
             child: Card(
-              color: _vipOr,
+              color: _vipCoussinReserve,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(14),
               ),
@@ -866,7 +798,7 @@ class PlacesVipReservees extends StatelessWidget {
           Positioned(
             top: -screenWidth * 0.008 * _agrandissementVip,
             child: Card(
-              color: _vipOr,
+              color: _vipCoussinReserve,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(14),
               ),
@@ -888,7 +820,6 @@ class PlacesVipChauffeur extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = Config.colors;
     final double screenWidth = MediaQuery.of(context).size.width;
     final double siegeSize = petitEcran
         ? screenWidth * 0.085 * _agrandissementVip
@@ -901,7 +832,7 @@ class PlacesVipChauffeur extends StatelessWidget {
         alignment: Alignment.center,
         children: [
           Card(
-            color: c.vertB,
+            color: _vipChauffeur,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(8),
             ),
@@ -910,7 +841,7 @@ class PlacesVipChauffeur extends StatelessWidget {
           Positioned(
             left: -screenWidth * 0.005 * _agrandissementVip,
             child: Card(
-              color: _vipOr,
+              color: _vipAccoudoir,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(14),
               ),
@@ -923,7 +854,7 @@ class PlacesVipChauffeur extends StatelessWidget {
           Positioned(
             right: -screenWidth * 0.005 * _agrandissementVip,
             child: Card(
-              color: _vipOr,
+              color: _vipAccoudoir,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(14),
               ),
@@ -936,7 +867,7 @@ class PlacesVipChauffeur extends StatelessWidget {
           Positioned(
             top: -screenWidth * 0.008 * _agrandissementVip,
             child: Card(
-              color: _vipOr,
+              color: _vipAccoudoir,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(14),
               ),

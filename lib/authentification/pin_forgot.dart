@@ -234,11 +234,7 @@ Future<void> _envoyerSms() async {
     setState(() => _isLoading = true);
 
     try {
-      // Appel serveur pour mettre à jour le PIN côté MVST (Sanctum/PostgreSQL).
-      // Le numéro est déjà vérifié par OTP SMS (voir _envoyerSms/_verifierOtp
-      // ci-dessus), qui a déjà authentifié FirebaseAuth.instance.currentUser
-      // via signInWithCredential — pas besoin d'une reconnexion Firebase
-      // supplémentaire ici.
+      // Met à jour le PIN côté serveur (numéro déjà vérifié par OTP).
       final response = await ApiClient.instance.post(
         'reset-pin',
         body: {'telephone': _telephone, 'nouveau_pin': _nouveauPin},
@@ -260,9 +256,7 @@ Future<void> _envoyerSms() async {
             await _storage.write(key: 'user_id', value: user.uid);
           }
 
-          // Obtention du token Laravel avec le nouveau PIN, comme le fait
-          // connection.dart au login normal — sans ça, AuthService.estConnecte()
-          // resterait false après une réinitialisation de Code Secret.
+          // Récupère le token Laravel avec le nouveau PIN.
           try {
             final loginResponse = await ApiClient.instance.post(
               'login',

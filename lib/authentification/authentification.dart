@@ -16,24 +16,9 @@ import 'package:mvst/mes_services/auth_service.dart';
 import 'package:mvst/services/api_client.dart';
 import 'package:mvst/services/token_storage.dart';
 
-// ════════════════════════════════════════════════════════════════
-// FONCTIONS GLOBALES
-// ════════════════════════════════════════════════════════════════
+// Fonctions globales
 
-/// Finalise l'inscription APRÈS que l'OTP SMS a été valide (voir
-/// _creerCompte / _EcranOtpInscription) : le numero est deja verifie et
-/// FirebaseAuth.instance.currentUser est deja authentifie via
-/// signInWithCredential. Aucun email Firebase ni ecriture Firestore ici —
-/// l'uid Firebase (issu de l'OTP) sert directement d'idUtilisateur cote
-/// serveur (insert_utilisateur.php), exactement comme AuthService le fait
-/// deja pour les comptes existants.
-///
-/// Ne prend volontairement PAS de BuildContext : cette fonction est appelée
-/// depuis PinCreation.onPinConfirmed, invoqué APRÈS que l'écran OTP qui a
-/// créé la closure (_EcranOtpInscription) a été démonté par
-/// Navigator.pushReplacement. Un paramètre BuildContext capturé depuis cet
-/// écran lèverait "This widget has been unmounted..." dès son évaluation,
-/// même sans jamais être utilisé dans le corps de la fonction.
+/// Crée le compte après l'OTP (sans BuildContext : l'écran OTP est déjà démonté).
 Future<void> creerCompteApresOtp(
   String nom,
   String prenoms,
@@ -65,9 +50,7 @@ Future<void> creerCompteApresOtp(
     await storage.write(key: 'user_id', value: idUtilisateur);
     await storage.write(key: 'user_name', value: '$nom $prenoms');
 
-    // Obtention du token Laravel, comme le fait connection.dart au login
-    // normal — sans ça, AuthService.estConnecte() resterait false pour un
-    // compte tout juste créé.
+    // Récupère le token Laravel pour que le nouveau compte soit connecté.
     try {
       final response = await ApiClient.instance.post(
         'login',
@@ -134,9 +117,7 @@ Future<void> ajouterUtilisateurALaBaseDeDonnees({
   }
 }
 
-// ════════════════════════════════════════════════════════════════
-// PAGE D'AUTHENTIFICATION (inscription)
-// ════════════════════════════════════════════════════════════════
+// Page d'inscription
 
 class PageDAuthentification extends StatefulWidget {
   const PageDAuthentification({super.key});
@@ -576,11 +557,7 @@ class _PageDAuthentificationState extends State<PageDAuthentification> {
   }
 }
 
-// ════════════════════════════════════════════════════════════════
-// ÉCRAN OTP INSCRIPTION — même logique Firebase que pin_forgot.dart
-// (PhoneAuthProvider.credential + signInWithCredential), UI dédiée car
-// pin_forgot.dart garde ses widgets prives (_ClavierOtp/_PinDots).
-// ════════════════════════════════════════════════════════════════
+// Écran OTP de l'inscription
 class _EcranOtpInscription extends StatefulWidget {
   const _EcranOtpInscription({
     required this.nom,

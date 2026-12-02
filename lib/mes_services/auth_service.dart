@@ -5,9 +5,7 @@ import 'package:mvst/authentification/connection.dart';
 import 'package:mvst/services/api_client.dart';
 import 'package:mvst/services/token_storage.dart';
 
-/// Utilisateur authentifié, indépendamment de la source (token Laravel ;
-/// en transition, une session Firebase peut encore alimenter la même forme
-/// depuis home.dart le temps que le reste de l'app migre).
+/// Utilisateur connecté.
 class AppUser {
   const AppUser({required this.uid, this.displayName});
   final String uid;
@@ -17,10 +15,7 @@ class AppUser {
 class AuthService {
   static const FlutterSecureStorage _storage = FlutterSecureStorage();
 
-  // ── Cache en mémoire ──────────────────────────────────────────────────
-  // Alimenté par [chargerDepuisStorage], appelé après un login Laravel
-  // réussi (connection.dart). Le routage de démarrage (relire ce cache au
-  // relancement de l'app, dans main.dart) est traité séparément, à venir.
+  // Cache en mémoire, rempli après la connexion.
   static String? _token;
   static String? _idUtilisateur;
   static String? _nomUtilisateur;
@@ -66,12 +61,9 @@ class AuthService {
     return estConnecte();
   }
 
-  // ── Déconnexion centralisée ─────────────────────────────────────────────
-  // Point unique appelé par home.dart et pin_unlock.dart, pour éviter que
-  // les deux endroits divergent sur ce qui est réellement nettoyé.
+  // Déconnexion centralisée
   static Future<void> deconnexion() async {
-    // a) Révocation du token côté serveur. La déconnexion locale ne doit
-    // jamais être bloquée par un souci réseau.
+    // a) Révocation du token côté serveur, sans bloquer en cas d'erreur réseau.
     try {
       await ApiClient.instance.post('logout');
     } catch (_) {}

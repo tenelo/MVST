@@ -1,7 +1,7 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
-import 'package:mvst/config/config.dart';
 import 'package:mvst/mes_services/mesFonctions.dart';
+import 'package:mvst/screens/design_nuit.dart';
 import 'package:mvst/screens/reservation.dart';
 import 'package:mvst/services/compte_a_rebours.dart';
 import 'package:ticket_material/ticket_material.dart';
@@ -51,6 +51,9 @@ class _TicketsState extends State<Tickets> {
   bool _isLoading = false;
   bool _isNavigating = false;
 
+  bool get _isVip => widget.typeVoyage == 'vip';
+  Color get _accent => _isVip ? Nuit.jaune : Nuit.bleuClair;
+
   @override
   void dispose() {
     // Ne pas nettoyer si l'utilisateur navigue vers une autre page
@@ -62,67 +65,79 @@ class _TicketsState extends State<Tickets> {
 
   @override
   Widget build(BuildContext context) {
-    final c = Config.colors;
     return PopScope(
       onPopInvokedWithResult: (didPop, result) async {
         if (didPop && !_isNavigating) await _netoyageEnCasDeFermeture();
       },
       child: Scaffold(
-        backgroundColor: Config.colors.homeBackground,
-        appBar: AppBar(
-          toolbarHeight: 40,
-          centerTitle: true,
-          title: const Text(
-            'Ticket(s) commandé(s)',
-            style: TextStyle(color: Colors.white),
-          ),
-          iconTheme: IconThemeData(color: c.homeAccent),
-          backgroundColor: c.authButtonDisabled,
+        backgroundColor: Nuit.fond,
+        appBar: Nuit.barre(
+          couleurIcones: _isVip ? Nuit.jaune : Nuit.bleuClair,
+          hauteur: 48,
+          titre: const Text('Ticket(s) commandé(s)'),
           actions: [
             // Compte à rebours partagé, démarré sur le choix des places.
             TempsRestant(
-              couleur: c.homeAccent,
+              couleur: _isVip ? Nuit.jaune : Nuit.bleuClair,
               taillePolice: 16,
               margeDroite: 14,
             ),
           ],
         ),
-        body: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.all(16.0),
-            child: ListView.builder(
-              itemCount: widget.nombreDeTicket,
-              itemBuilder: (BuildContext context, int index) {
-                int numDePlace = widget.place[index];
-                listeDeVerification.add(
-                  numDePlace,
-                ); // Ajoute les places à vérifier
-                return Padding(
-                  padding: const EdgeInsets.only(bottom: 8.0),
-                  child: TicketMaterial(
-                    height: 100,
-                    colorBackground: const Color.fromARGB(210, 48, 196, 222),
-                    colorShadow: Colors.white,
-                    shadowSize: 2,
-                    radiusBorder: 8,
-                    leftChild: _buildLeft(
-                      widget.id,
-                      widget.nom,
-                      widget.contact,
-                      widget.date,
-                      widget.heure,
-                      numDePlace,
+        body: Stack(
+          children: [
+            const LueurNuit(),
+            SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _buildEntete(),
+                    const SizedBox(height: 16),
+                    Expanded(
+                      child: ListView.builder(
+                        padding: const EdgeInsets.only(bottom: 110),
+                        itemCount: widget.nombreDeTicket,
+                        itemBuilder: (BuildContext context, int index) {
+                          int numDePlace = widget.place[index];
+                          listeDeVerification.add(
+                            numDePlace,
+                          ); // Ajoute les places à vérifier
+                          return Padding(
+                            padding: const EdgeInsets.only(bottom: 12.0),
+                            child: TicketMaterial(
+                              height: 108,
+                              colorBackground: Nuit.sombre
+                                  ? const Color(0xFF10223A)
+                                  : Nuit.surface,
+                              colorShadow: _accent.withValues(alpha: 0.35),
+                              shadowSize: 1,
+                              radiusBorder: 14,
+                              leftChild: _buildLeft(
+                                widget.id,
+                                widget.nom,
+                                widget.contact,
+                                widget.date,
+                                widget.heure,
+                                numDePlace,
+                              ),
+                              rightChild: _buildRight(),
+                            ),
+                          );
+                        },
+                      ),
                     ),
-                    rightChild: _buildRight(),
-                  ),
-                );
-              },
+                  ],
+                ),
+              ),
             ),
-          ),
+          ],
         ),
         floatingActionButton: Container(
           margin: const EdgeInsets.only(bottom: 20.0),
-          width: MediaQuery.of(context).size.width * 0.55,
+          width: MediaQuery.of(context).size.width * 0.7,
+          height: 52,
           child: ElevatedButton(
             onPressed: () async {
               DateFormat formatInitiale = DateFormat(
@@ -153,13 +168,24 @@ class _TicketsState extends State<Tickets> {
                   context: context,
                   builder: (BuildContext context) {
                     return AlertDialog(
-                      content: const Text('Aucun ticket en cours'),
+                      backgroundColor: Nuit.surface,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(24),
+                        side: BorderSide(color: Nuit.bordure),
+                      ),
+                      content: Text(
+                        'Aucun ticket en cours',
+                        style: Nuit.corps(15, poids: FontWeight.w500),
+                      ),
                       actions: <Widget>[
                         TextButton(
                           onPressed: () {
                             Navigator.of(context).pop();
                             Navigator.of(context).pop();
                           },
+                          style: TextButton.styleFrom(
+                            foregroundColor: Nuit.jaune,
+                          ),
                           child: const Text('OK'),
                         ),
                       ],
@@ -194,22 +220,116 @@ class _TicketsState extends State<Tickets> {
               }
             },
             style: ElevatedButton.styleFrom(
-              backgroundColor: Config.colors.jauneBlanc,
+              backgroundColor: Nuit.jaune,
+              foregroundColor: const Color(0xFF13120A),
+              elevation: 6,
+              shadowColor: Nuit.jaune.withValues(alpha: 0.35),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(30.0),
               ),
             ),
             child: _isLoading
-                ? const CircularProgressIndicator(
-                    valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                ? const SizedBox(
+                    width: 22,
+                    height: 22,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2.4,
+                      valueColor: AlwaysStoppedAnimation<Color>(
+                        Color(0xFF13120A),
+                      ),
+                    ),
                   )
-                : const Text(
+                : Text(
                     "Réserver maintenant",
-                    style: TextStyle(fontWeight: FontWeight.bold),
+                    style: Nuit.corps(
+                      16,
+                      poids: FontWeight.w700,
+                      couleur: const Color(0xFF13120A),
+                    ),
                   ),
           ),
         ),
         floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
+      ),
+    );
+  }
+
+  // Résumé du trajet et du nombre de tickets.
+  Widget _buildEntete() {
+    final nb = widget.nombreDeTicket;
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Nuit.carte,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: Nuit.bordure),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Text('VOTRE TRAJET', style: Nuit.mono(11, Nuit.etiquette)),
+              const Spacer(),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
+                decoration: BoxDecoration(
+                  color: _accent.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(color: _accent.withValues(alpha: 0.45)),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      _isVip
+                          ? Icons.workspace_premium_outlined
+                          : Icons.directions_bus_outlined,
+                      size: 14,
+                      color: _accent,
+                    ),
+                    const SizedBox(width: 5),
+                    Text(
+                      _isVip ? 'VIP' : 'STANDARD',
+                      style: Nuit.mono(10, _accent, espacement: 1.2),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Row(
+              children: [
+                Text(widget.depart, style: Nuit.titre(20)),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  child: Icon(
+                    Icons.arrow_forward_rounded,
+                    color: _accent,
+                    size: 20,
+                  ),
+                ),
+                Text(widget.destination, style: Nuit.titre(20)),
+              ],
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            '$nb ticket${nb > 1 ? 's' : ''} · ${widget.prixDuTicket} FCFA l\'unité',
+            style: Nuit.corps(
+              13,
+              poids: FontWeight.w500,
+              couleur: Nuit.texteDoux,
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -223,78 +343,41 @@ class _TicketsState extends State<Tickets> {
     int? numeroDePlace,
   ) {
     return Padding(
-      padding: const EdgeInsets.only(left: 2, top: 8, right: 2, bottom: 2),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    const Text(
-                      "Départ du : ",
-                      style: TextStyle(
-                        decorationColor: Colors.white,
-                        fontWeight: FontWeight.bold,
-                        color: Color.fromARGB(255, 100, 99, 99),
-                      ),
-                    ),
-                    Text(
-                      date,
-                      style: const TextStyle(fontWeight: FontWeight.bold),
-                    ),
-                  ],
-                ),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    const Text(
-                      "Heure de départ : ",
-                      style: TextStyle(
-                        decorationColor: Colors.white,
-                        fontWeight: FontWeight.bold,
-                        color: Color.fromARGB(255, 100, 99, 99),
-                      ),
-                    ),
-                    Text(
-                      formaterHeure(heure),
-                      style: const TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ],
-                ),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    const Text(
-                      "Siège : ",
-                      style: TextStyle(
-                        fontSize: 16,
-                        decorationColor: Colors.white,
-                        fontWeight: FontWeight.bold,
-                        color: Color.fromARGB(255, 100, 99, 99),
-                      ),
-                    ),
-                    Text(
-                      "N° $numeroDePlace",
-                      style: const TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ],
+      padding: const EdgeInsets.only(left: 10, top: 10, right: 4, bottom: 6),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            _ligne('DÉPART', date, 13),
+            const SizedBox(height: 4),
+            _ligne('HEURE', formaterHeure(heure), 18),
+            const SizedBox(height: 4),
+            _ligne('SIÈGE', "N° $numeroDePlace", 18, couleur: _accent),
+          ],
+        ),
       ),
+    );
+  }
+
+  Widget _ligne(String label, String valeur, double taille, {Color? couleur}) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        SizedBox(
+          width: 62,
+          child: Text(label, style: Nuit.mono(10, Nuit.etiquette)),
+        ),
+        Text(
+          valeur,
+          style: Nuit.corps(
+            taille,
+            poids: FontWeight.w700,
+            couleur: couleur ?? Nuit.texte,
+          ),
+        ),
+      ],
     );
   }
 
@@ -303,24 +386,15 @@ class _TicketsState extends State<Tickets> {
       child: Text(
         "MVST",
         style: TextStyle(
-          decorationColor: Colors.white,
-          color: Config.colors.vertB,
+          color: Nuit.jaune,
           fontFamily: 'Lobster',
-          shadows: const [
-            Shadow(color: Colors.white, offset: Offset(1, 1), blurRadius: 1),
-            Shadow(color: Colors.white, offset: Offset(-1, -1), blurRadius: 1),
-            Shadow(color: Colors.white, offset: Offset(1, -1), blurRadius: 1),
-            Shadow(color: Colors.white, offset: Offset(-1, 1), blurRadius: 1),
-          ],
+          fontSize: 18,
         ),
       ),
     );
   }
 
-  // Ne libere PAS les places cote serveur : cette responsabilite est geree
-  // par ChoixPlaces/ChoixPlacesVip (plus bas dans la pile de navigation),
-  // via dispose()/liberer_places. Cette fonction ne fait que vider la
-  // liste de verification locale a cet ecran.
+  // Vide seulement la liste locale, ChoixPlaces libère les places.
   Future<bool> _netoyageEnCasDeFermeture() async {
     listeDeVerification.clear();
     return true;

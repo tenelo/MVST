@@ -1,8 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
-// ─── Listes globales des places ───────────────────────────────────────────────
-// Gérées en temps réel par Socket.IO
+// Places mises à jour en temps réel par Socket.IO
 List<int> listeDesPlacesOccupees = [];
 List<int> listeDeVerification = [];
 String? idDocPourNetoyage;
@@ -22,8 +21,7 @@ class ConvertirHeure {
   }
 }
 
-// ─── Formatage des heures ─────────────────────────────────────────────────────
-/// "08:00:00" → "08:00"  |  "08:00" → "08:00"
+/// Garde les heures et les minutes (08:00:00 devient 08:00).
 String formaterHeure(String heure) {
   final parts = heure.split(':');
   if (parts.length >= 2) return '${parts[0]}:${parts[1]}';
@@ -105,9 +103,7 @@ void afficherErreur(BuildContext context, dynamic e) {
 
 bool petitEcran = false; // sera défini au démarrage
 
-// ═══════════════════════════════════════════════
-// CLAVIER NUMÉRIQUE ANIMÉ
-// ═══════════════════════════════════════════════
+// Clavier numérique animé
 
 class ClavierAnime extends StatelessWidget {
   final String touche;
@@ -146,9 +142,7 @@ class ClavierAnime extends StatelessWidget {
   }
 }
 
-// ═══════════════════════════════════════════════
-// _AnimatedTouche
-// ═══════════════════════════════════════════════
+// Touche animée
 
 class _AnimatedTouche extends StatefulWidget {
   const _AnimatedTouche({

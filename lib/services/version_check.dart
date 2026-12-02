@@ -14,9 +14,7 @@ class VersionCheck {
   static const String _urlMaj =
       'https://play.google.com/store/apps/details?id=com.app.mvst';
 
-  /// A appeler au demarrage, apres le premier frame, avec un contexte valide.
-  /// Bloque l'app si la version installee < version_minimale ;
-  /// sinon propose une mise a jour douce si < version_recommandee.
+  /// Bloque l'app si la version est trop ancienne, sinon propose la mise à jour.
   static Future<void> verifier(BuildContext context) async {
     try {
       final info = await PackageInfo.fromPlatform();

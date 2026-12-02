@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 import 'package:mvst/config/config.dart';
 import 'package:mvst/mes_services/mesFonctions.dart';
 import 'package:mvst/qrcode/creationQrCode.dart';
+import 'package:mvst/screens/design_nuit.dart';
 import 'package:open_file/open_file.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:pdf/pdf.dart';
@@ -503,73 +504,103 @@ class _DetailsTicketsState extends State<DetailsTickets> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Config.colors.authDialogBackground,
-      appBar: AppBar(
-        toolbarHeight: MediaQuery.of(context).size.height * 0.06,
-        title: const Text(
-          'Details du ticket',
-          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
-        ),
-        backgroundColor: Config.colors.authDialogBackground,
-        centerTitle: true,
-        iconTheme: const IconThemeData(color: Colors.white),
+      backgroundColor: Nuit.fond,
+      appBar: Nuit.barre(
+        couleurIcones: widget.typeVoyage == 'vip' ? Nuit.jaune : Nuit.bleuClair,
+        titre: const Text('Détails du ticket'),
+        hauteur: MediaQuery.of(context).size.height * 0.06,
       ),
-      body: Padding(
-        padding: const EdgeInsets.only(left: 6, right: 6, bottom: 6.0),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.start,
-          children: [
-            Center(
-              child: TicketWidget(
-                width: MediaQuery.of(context).size.width * 0.90,
-                height: MediaQuery.of(context).size.height * 0.78,
-                padding: const EdgeInsets.all(16),
-                child: StreamBuilder<String>(
-                  stream: _etatScannController.stream,
-                  initialData: etatScannActuel,
-                  builder: (context, snapshot) {
-                    return TicketData(
-                      idUtilisateur: widget.idUtilisateur,
-                      idTicket: widget.idTicket,
-                      place: widget.place,
-                      nom: widget.nom,
-                      contact: widget.contact,
-                      date: widget.date,
-                      heure: widget.heure,
-                      depart: widget.depart,
-                      destination: widget.destination,
-                      prixTicket: widget.prixTicket,
-                      etatScann: snapshot.data ?? etatScannActuel,
-                      dateCalcule: widget.datePourCalcule,
-                      typeVoyage: widget.typeVoyage,
-                    );
-                  },
-                ),
-              ),
+      body: Stack(
+        children: [
+          const LueurNuit(),
+          Padding(
+            padding: const EdgeInsets.only(
+              left: 6,
+              right: 6,
+              top: 12,
+              bottom: 6.0,
             ),
-          ],
-        ),
-      ),
-      floatingActionButton: ElevatedButton(
-        onPressed: () => genererPDF(context),
-        child: const Text(
-          'Imprimer',
-          style: TextStyle(
-            color: Color.fromARGB(255, 10, 127, 229),
-            fontWeight: FontWeight.bold,
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.start,
+              children: [
+                Center(
+                  // Ticket blanc ; les encoches laissent voir le fond nuit.
+                  child: CustomPaint(
+                    painter: const _OmbreTicketPainter(),
+                    child: TicketWidget(
+                      width: MediaQuery.of(context).size.width * 0.90,
+                      height: MediaQuery.of(context).size.height * 0.78,
+                      padding: const EdgeInsets.all(16),
+                      child: StreamBuilder<String>(
+                        stream: _etatScannController.stream,
+                        initialData: etatScannActuel,
+                        builder: (context, snapshot) {
+                          return TicketData(
+                            idUtilisateur: widget.idUtilisateur,
+                            idTicket: widget.idTicket,
+                            place: widget.place,
+                            nom: widget.nom,
+                            contact: widget.contact,
+                            date: widget.date,
+                            heure: widget.heure,
+                            depart: widget.depart,
+                            destination: widget.destination,
+                            prixTicket: widget.prixTicket,
+                            etatScann: snapshot.data ?? etatScannActuel,
+                            dateCalcule: widget.datePourCalcule,
+                            typeVoyage: widget.typeVoyage,
+                          );
+                        },
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
+        ],
+      ),
+      floatingActionButton: ElevatedButton.icon(
+        onPressed: () => genererPDF(context),
+        style: ElevatedButton.styleFrom(
+          backgroundColor: Nuit.jaune,
+          foregroundColor: const Color(0xFF13120A),
+          elevation: 0,
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
+        ),
+        icon: const Icon(Icons.print_outlined, size: 20),
+        label: Text(
+          'Imprimer',
+          style: Nuit.corps(15, couleur: const Color(0xFF13120A)),
         ),
       ),
     );
   }
 }
 
-// ── TicketData ─────────────────────────────────────────────────────────────────
-// StatelessWidget — reçoit etatScann dynamique depuis DetailsTickets
-// Quand etatScann change → buildQrCode reçoit la nouvelle valeur
-// → CreationQrCode change automatiquement les couleurs :
-//   'scanné'    → bleuA + bleuB
-//   'nonScanné' → vertA + vertB
+// Ombre douce qui suit la découpe du ticket (encoches comprises).
+class _OmbreTicketPainter extends CustomPainter {
+  const _OmbreTicketPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final chemin = TicketClipper().getClip(size);
+    canvas.drawPath(
+      chemin.shift(const Offset(0, 8)),
+      Paint()
+        ..color = Colors.black.withValues(alpha: Nuit.sombre ? 0.45 : 0.18)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 14),
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+// TicketData : QR code bleu si scanné, vert sinon.
 class TicketData extends StatelessWidget {
   const TicketData({
     super.key,
@@ -655,13 +686,24 @@ class TicketData extends StatelessWidget {
                         ),
                       ],
                     ),
-                    child: Text(
-                      '★ VIP',
-                      style: TextStyle(
-                        color: Colors.black87,
-                        fontWeight: FontWeight.bold,
-                        fontSize: w * 0.023,
-                      ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.workspace_premium_outlined,
+                          size: w * 0.028,
+                          color: Colors.black87,
+                        ),
+                        const SizedBox(width: 3),
+                        Text(
+                          'VIP',
+                          style: TextStyle(
+                            color: Colors.black87,
+                            fontWeight: FontWeight.bold,
+                            fontSize: w * 0.023,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -819,10 +861,7 @@ class TicketData extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 5),
-        // ── QR Code ────────────────────────────────────────────────────────
-        // etatScann est dynamique → reçu depuis DetailsTickets via Socket.IO
-        // 'nonScanné' → couleurs vertes
-        // 'scanné'    → couleurs bleues (changement instantané)
+        // QR code : vert si non scanné, bleu une fois scanné.
         Center(
           child: Padding(
             padding: const EdgeInsets.only(top: 1.0),

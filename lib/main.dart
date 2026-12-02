@@ -10,6 +10,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_spinkit/flutter_spinkit.dart';
 import 'package:mvst/authentification/connection.dart';
+import 'package:mvst/screens/design_nuit.dart';
 import 'package:mvst/screens/home.dart';
 import 'package:mvst/bloc/bloc.dart';
 import 'package:mvst/config/config.dart';
@@ -35,6 +36,7 @@ void main() async {
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
   await FcmService.initialiser();
   await Config.chargerTheme();
+  await Nuit.charger();
 
   FlutterError.onError = FirebaseCrashlytics.instance.recordFlutterFatalError;
   PlatformDispatcher.instance.onError = (error, stack) {
@@ -57,18 +59,28 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    Nuit.mode.addListener(_changementDeTheme);
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    Nuit.mode.removeListener(_changementDeTheme);
     super.dispose();
   }
 
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    super.didChangeAppLifecycleState(state);
+  // Applique le thème choisi (ou celui du téléphone) à tous les écrans.
+  void _changementDeTheme() {
+    if (!mounted) return;
+    setState(() {});
+    Nuit.reconstruireTout(context);
   }
+
+  @override
+  void didChangePlatformBrightness() {
+    if (Nuit.mode.value == ModeTheme.systeme) _changementDeTheme();
+  }
+
 
   @override
   Widget build(BuildContext context) {
@@ -79,7 +91,10 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
         navigatorKey: navigatorKeyClient,
         debugShowCheckedModeBanner: false,
         theme: ThemeData(
-          colorScheme: ColorScheme.fromSeed(seedColor: c.bleuFonce),
+          colorScheme: ColorScheme.fromSeed(
+            seedColor: c.bleuFonce,
+            brightness: Nuit.sombre ? Brightness.dark : Brightness.light,
+          ),
           useMaterial3: true,
         ),
         localizationsDelegates: const [
@@ -190,9 +205,7 @@ Future<void> _checkTermsAcceptance(BuildContext ctx) async {
     return;
   }
 
-  // Priorité au token Laravel : s'il est présent, l'utilisateur est
-  // connecté, quel que soit l'état de la session Firebase (en cours de
-  // migration) — voir AuthService.
+  // Token Laravel présent : l'utilisateur est connecté.
   await AuthService.chargerDepuisStorage();
   if (AuthService.estConnecte()) {
     if (ctx.mounted) {
@@ -203,8 +216,7 @@ Future<void> _checkTermsAcceptance(BuildContext ctx) async {
     return;
   }
 
-  // Repli : pas de token (utilisateur pas encore migré sur le login
-  // Laravel) — ancien comportement basé sur la session Firebase, inchangé.
+  // Sans token : on se base sur la session Firebase.
   final user = FirebaseAuth.instance.currentUser;
   if (user == null) {
     if (ctx.mounted) {

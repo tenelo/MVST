@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:mvst/config/config.dart';
+import 'package:mvst/screens/design_nuit.dart';
 import 'package:mvst/screens/infosPrix.dart';
 import 'package:mvst/screens/localisation.dart';
 
@@ -15,59 +15,86 @@ class _InformationsState extends State<Informations> {
 
   final List<Widget> _pages = [LocalisationsDesGars(), InformationPrix()];
 
+  static const _onglets = [
+    (Icons.location_on_outlined, 'Nos Gares'),
+    (Icons.payments_outlined, 'Nos Tarifs'),
+  ];
+
   @override
   Widget build(BuildContext context) {
-    final c = Config.colors;
-
     return Scaffold(
-      backgroundColor: c.homeBackground,
-      body: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
+      backgroundColor: Colors.transparent,
+      body: Column(
         children: [
-          // ── Navigation Rail ────────────────────────────────────────
-          ClipRRect(
-            borderRadius: BorderRadius.circular(20),
-            child: SizedBox(
-              height: MediaQuery.of(context).size.height * 0.30,
-              child: NavigationRail(
-                groupAlignment: 0.0,
-                indicatorColor: c.homeAccent,
-                backgroundColor: c.homeButtonPrimary,
-                selectedIndex: _selectedIndex,
-                onDestinationSelected: (int index) {
-                  setState(() => _selectedIndex = index);
-                },
-                labelType: NavigationRailLabelType.all,
-                selectedIconTheme: IconThemeData(color: Colors.white, size: 26),
-                unselectedIconTheme: IconThemeData(
-                  color: Colors.white,
-                  size: 22,
-                ),
-                selectedLabelTextStyle: TextStyle(
-                  color: c.homeAccent,
-                  fontWeight: FontWeight.bold,
-                  fontSize: 11,
-                ),
-                unselectedLabelTextStyle: TextStyle(
-                  color: Colors.white,
-                  fontSize: 10,
-                ),
-                destinations: const [
-                  NavigationRailDestination(
-                    icon: Icon(Icons.location_on_outlined),
-                    label: Text('Nos Gares'),
-                    padding: EdgeInsets.symmetric(vertical: 8),
-                  ),
-                  NavigationRailDestination(
-                    icon: Icon(Icons.attach_money_outlined),
-                    label: Text('Nos Tarifs'),
-                    padding: EdgeInsets.symmetric(vertical: 8),
-                  ),
-                ],
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 6),
+            child: Container(
+              height: 48,
+              padding: const EdgeInsets.all(4),
+              decoration: BoxDecoration(
+                color: Nuit.carte,
+                borderRadius: BorderRadius.circular(999),
+                border: Border.all(color: Nuit.bordure),
+              ),
+              child: Row(
+                children: List.generate(_onglets.length, (i) {
+                  final actif = i == _selectedIndex;
+                  final couleur = actif
+                      ? (Nuit.sombre ? Nuit.jaune : Nuit.surJaune)
+                      : Nuit.etiquette;
+                  return Expanded(
+                    child: Semantics(
+                      button: true,
+                      selected: actif,
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(999),
+                        onTap: () => setState(() => _selectedIndex = i),
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 200),
+                          decoration: BoxDecoration(
+                            color: actif
+                                ? (Nuit.sombre
+                                      ? Nuit.jaune.withValues(alpha: 0.14)
+                                      : Nuit.jaune)
+                                : Colors.transparent,
+                            borderRadius: BorderRadius.circular(999),
+                            border: Border.all(
+                              color: actif
+                                  ? (Nuit.sombre
+                                        ? Nuit.jaune.withValues(alpha: 0.45)
+                                        : Nuit.jaune)
+                                  : Colors.transparent,
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(_onglets[i].$1, size: 17, color: couleur),
+                              const SizedBox(width: 6),
+                              Text(
+                                _onglets[i].$2,
+                                style: Nuit.corps(
+                                  13,
+                                  poids: actif
+                                      ? FontWeight.w600
+                                      : FontWeight.w500,
+                                  couleur: actif
+                                      ? (Nuit.sombre
+                                            ? Nuit.jauneTexte
+                                            : Nuit.surJaune)
+                                      : couleur,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  );
+                }),
               ),
             ),
           ),
-          // ── Page sélectionnée ──────────────────────────────────────
           Expanded(child: _pages[_selectedIndex]),
         ],
       ),

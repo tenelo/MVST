@@ -1,18 +1,9 @@
 import 'dart:async';
 
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
+import 'package:mvst/config/config.dart';
 
-/// Compte à rebours unique du parcours de réservation :
-/// choix des places -> Tickets -> récapitulatif (Reservation).
-///
-/// Il est calé sur une heure de fin (et non sur un compteur décrémenté) :
-/// le temps reste juste même si l'app passe en arrière-plan et que le
-/// Timer est suspendu ; au retour, la prochaine actualisation recalcule
-/// le temps restant et déclenche l'expiration si l'heure est dépassée.
-///
-/// L'écran de choix des places (propriétaire) le démarre et fournit le
-/// gestionnaire d'expiration, car c'est lui qui détient le socket et les
-/// places sélectionnées.
+/// Compte à rebours de la réservation, calé sur une heure de fin.
 class CompteARebours {
   CompteARebours._();
   static final CompteARebours instance = CompteARebours._();
@@ -28,8 +19,7 @@ class CompteARebours {
 
   bool get actif => _fin != null;
 
-  /// true si le temps est écoulé (même si l'expiration n'a pas encore été
-  /// traitée par le ticker).
+  /// true si le temps est écoulé, même avant le traitement de l'expiration.
   bool get estEcoule {
     if (_expire) return true;
     final fin = _fin;
@@ -64,8 +54,7 @@ class CompteARebours {
     }
   }
 
-  /// Arrête sans déclencher l'expiration. Si [proprietaire] est fourni,
-  /// n'arrête que si c'est bien lui qui a démarré le compte à rebours.
+  /// Arrête sans expiration, seulement par [proprietaire] s'il est fourni.
   void arreter({Object? proprietaire}) {
     if (proprietaire != null && !identical(proprietaire, _proprietaire)) {
       return;
@@ -105,8 +94,7 @@ class CompteARebours {
   }
 }
 
-/// Affiche le temps restant (« 42 s »), en rouge à partir de 10 s.
-/// N'affiche rien s'il n'y a pas de compte à rebours en cours.
+/// Affiche le temps restant, en rouge à partir de 10 s.
 class TempsRestant extends StatelessWidget {
   const TempsRestant({
     super.key,
@@ -145,19 +133,73 @@ class TempsRestant extends StatelessWidget {
 
 /// Dialogue affiché après l'expiration, une fois le parcours refermé.
 void afficherDialogueTempsEcoule(BuildContext context) {
+  final c = Config.colors;
   showDialog(
     context: context,
-    builder: (ctx) => AlertDialog(
-      title: const Text('Temps écoulé'),
-      content: const Text(
-        'Vos places ont été libérées, veuillez recommencer votre sélection.',
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(ctx).pop(),
-          child: const Text('OK'),
+    barrierColor: Colors.black54,
+    builder: (ctx) => Dialog(
+      backgroundColor: c.homeCardBackground,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 32),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(24, 28, 24, 20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 64,
+              height: 64,
+              decoration: BoxDecoration(
+                color: Colors.orange.withValues(alpha: 0.12),
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(
+                Icons.timer_off_outlined,
+                color: Colors.orange,
+                size: 32,
+              ),
+            ),
+            const SizedBox(height: 18),
+            Text(
+              'Temps écoulé',
+              style: TextStyle(
+                color: c.homeTextPrimary,
+                fontSize: 20,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(height: 10),
+            Text(
+              'Vos places ont été libérées.\nVeuillez recommencer votre sélection.',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: c.homeTextPrimary.withValues(alpha: 0.7),
+                fontSize: 14,
+                height: 1.4,
+              ),
+            ),
+            const SizedBox(height: 24),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton(
+                onPressed: () => Navigator.of(ctx).pop(),
+                style: FilledButton.styleFrom(
+                  backgroundColor: c.homeButtonPrimary,
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+                child: const Text(
+                  'Choisir à nouveau',
+                  style: TextStyle(fontWeight: FontWeight.bold),
+                ),
+              ),
+            ),
+          ],
         ),
-      ],
+      ),
     ),
   );
 }

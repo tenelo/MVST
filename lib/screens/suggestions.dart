@@ -8,8 +8,7 @@ import 'package:mvst/config/config.dart';
 import 'package:mvst/services/api_client.dart';
 import 'package:socket_io_client_new/socket_io_client_new.dart' as io;
 
-// ── Constantes ────────────────────────────────────────────────────────────────
-// Chemin SANS kBaseUrl : ApiClient le préfixe lui-même.
+// Chemin sans kBaseUrl : ApiClient l'ajoute lui-même.
 const String _apiPath = 'api_suggestions.php';
 
 // ── Catégories disponibles ─────────────────────────────────────────────────
@@ -139,8 +138,6 @@ class _SuggestionsState extends State<Suggestions>
   // ── Profil utilisateur (Firestore) ────────────────────────────────────────
   Future<void> _chargerProfil() async {
     try {
-      // Charger le profil via l'API existante ou Firestore
-      // On utilise ici Firestore car le profil utilisateur reste dans Firebase
       final snap = await _fetchProfilFirestore();
       if (mounted) {
         setState(() {
@@ -156,8 +153,6 @@ class _SuggestionsState extends State<Suggestions>
   }
 
   Future<Map<String, dynamic>> _fetchProfilFirestore() async {
-    // Import lazy pour éviter la dépendance directe au top du fichier
-    // si Firestore est déjà dans l'app pour d'autres usages
     try {
       final resp = await ApiClient.instance.get(
         'get_utilisateur.php?id=${widget.idUtilisateur}',
@@ -400,7 +395,7 @@ class _SuggestionsState extends State<Suggestions>
       body: _loadingProfil
           ? Center(child: CircularProgressIndicator(color: c.homeButtonPrimary))
           : NestedScrollView(
-              headerSliverBuilder: (_, __) => [
+              headerSliverBuilder: (_, _) => [
                 SliverAppBar(
                   expandedHeight: 160,
                   pinned: true,
@@ -740,7 +735,7 @@ class _SuggestionsState extends State<Suggestions>
       child: ListView.separated(
         padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
         itemCount: _suggestions.length,
-        separatorBuilder: (_, __) => const SizedBox(height: 12),
+        separatorBuilder: (_, _) => const SizedBox(height: 12),
         itemBuilder: (context, i) => _buildCarteHistorique(c, _suggestions[i]),
       ),
     );

@@ -98,9 +98,7 @@ class _PinUnlockState extends State<PinUnlock> {
     });
   }
 
-  // ═══════════════════════════════════════════════
-  // VÉRIFICATION AVEC SÉCURITÉ PROGRESSIVE
-  // ═══════════════════════════════════════════════
+  // Vérification avec sécurité progressive
   Future<void> _verifierPin() async {
     if (_estBloque) return;
 
@@ -213,9 +211,7 @@ class _PinUnlockState extends State<PinUnlock> {
     return '$heures h ${minutesRestantes > 0 ? '${minutesRestantes}min' : ''}';
   }
 
-  // ═══════════════════════════════════════════════
-  // MISE SUR LISTE NOIRE
-  // ═══════════════════════════════════════════════
+  // Mise sur liste noire
   Future<void> _mettreSurListeNoire() async {
     final userId = await _storage.read(key: 'user_id') ?? '';
     final telephone = await _storage.read(key: 'user_phone') ?? '';
@@ -309,9 +305,7 @@ class _PinUnlockState extends State<PinUnlock> {
     );
   }
 
-  // ═══════════════════════════════════════════════
-  // EMPREINTE DIGITALE
-  // ═══════════════════════════════════════════════
+  // Empreinte digitale
   Future<void> _authentifierParEmpreinte() async {
     if (_estBloque) return;
 
