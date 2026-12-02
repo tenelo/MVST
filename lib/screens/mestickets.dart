@@ -9,6 +9,10 @@ import 'package:mvst/screens/detailsTickets.dart';
 import 'package:mvst/services/api_client.dart';
 import 'package:ticket_material/ticket_material.dart';
 
+// Fond de la liste : gris bleuté en clair pour détacher les tickets.
+Color get _fondListe =>
+    Nuit.sombre ? Colors.transparent : const Color(0xFFD6DDE7);
+
 class MesTickets extends StatefulWidget {
   const MesTickets({super.key, required this.idUtilisateur});
   final String idUtilisateur;
@@ -131,14 +135,14 @@ class _MesTicketsState extends State<MesTickets> with RouteAware {
 
     if (_chargement && _tickets.isEmpty) {
       return Scaffold(
-        backgroundColor: Colors.transparent,
+        backgroundColor: _fondListe,
         body: Center(child: CircularProgressIndicator(color: Nuit.jaune)),
       );
     }
 
     if (_erreurReseau && _tickets.isEmpty) {
       return Scaffold(
-        backgroundColor: Colors.transparent,
+        backgroundColor: _fondListe,
         body: Center(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -178,7 +182,7 @@ class _MesTicketsState extends State<MesTickets> with RouteAware {
 
     if (_tickets.isEmpty) {
       return Scaffold(
-        backgroundColor: Colors.transparent,
+        backgroundColor: _fondListe,
         body: RefreshIndicator(
           color: Nuit.jaune,
           backgroundColor: Nuit.surface,
@@ -215,7 +219,7 @@ class _MesTicketsState extends State<MesTickets> with RouteAware {
     }
 
     return Scaffold(
-      backgroundColor: Colors.transparent,
+      backgroundColor: _fondListe,
       body: RefreshIndicator(
         color: Nuit.jaune,
         backgroundColor: Nuit.surface,
@@ -277,9 +281,14 @@ class _MesTicketsState extends State<MesTickets> with RouteAware {
     // Opaque : TicketMaterial peint son ombre pleine sous le fond.
     // Ticket dépassé : fond grisé, un peu plus sombre.
     final Color cardBg = isDatePassed
-        ? (Nuit.sombre ? const Color(0xFF070D17) : const Color(0xFFDDE1E7))
+        ? (Nuit.sombre ? const Color(0xFF070D17) : const Color(0xFFF1F3F6))
         : Color.alphaBlend(
-            Nuit.sombre ? Colors.white.withValues(alpha: 0.06) : Nuit.surface,
+            // Sombre : teinte bleu clair (standard) ou jaune (VIP).
+            Nuit.sombre
+                ? (isVip
+                      ? Nuit.jaune.withValues(alpha: 0.10)
+                      : Nuit.bleuClair.withValues(alpha: 0.14))
+                : Nuit.surface,
             Nuit.fond,
           );
     final Color accentColor = isVip ? Nuit.jaune : Nuit.bleuClair;
@@ -486,7 +495,7 @@ class _MesTicketsState extends State<MesTickets> with RouteAware {
       ),
     );
 
-    return isActif ? carte : Opacity(opacity: 0.5, child: carte);
+    return isActif ? carte : Opacity(opacity: Nuit.sombre ? 0.5 : 0.65, child: carte);
   }
 }
 

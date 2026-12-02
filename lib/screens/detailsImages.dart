@@ -1,9 +1,10 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:mvst/config/config.dart';
+import 'package:mvst/screens/design_nuit.dart';
 
-class DetailsImages extends StatefulWidget {
+/// Détail d'une actualité ou offre du carrousel.
+class DetailsImages extends StatelessWidget {
   const DetailsImages({
     super.key,
     this.imageUrl,
@@ -15,210 +16,90 @@ class DetailsImages extends StatefulWidget {
   final String titre;
   final String description;
 
-  @override
-  State<DetailsImages> createState() => _DetailsImagesState();
-}
+  bool get _avecImage => imageUrl != null && imageUrl!.isNotEmpty;
 
-class _DetailsImagesState extends State<DetailsImages> {
-  final DraggableScrollableController _sheetCtrl =
-      DraggableScrollableController();
-
-  @override
-  void dispose() {
-    _sheetCtrl.dispose();
-    super.dispose();
+  void _ouvrirPleinEcran(BuildContext context) {
+    Navigator.push(
+      context,
+      PageRouteBuilder(
+        opaque: false,
+        barrierColor: Colors.black,
+        pageBuilder: (_, _, _) => _ImagePleinEcran(url: imageUrl!),
+        transitionsBuilder: (_, animation, _, child) =>
+            FadeTransition(opacity: animation, child: child),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    final c = Config.colors;
-    final double sw = MediaQuery.of(context).size.width;
-    final double bottomPad = MediaQuery.of(context).padding.bottom;
-    final double topPad = MediaQuery.of(context).padding.top;
-
-    final bool hasImage =
-        widget.imageUrl != null && widget.imageUrl!.isNotEmpty;
-
-    if (!hasImage) {
-      return _buildInfoPage(c, sw, bottomPad, topPad);
-    }
+    final double largeur = MediaQuery.of(context).size.width;
+    final double basSysteme = MediaQuery.of(context).padding.bottom;
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: const SystemUiOverlayStyle(
-        statusBarColor: Colors.transparent,
-        statusBarIconBrightness: Brightness.light,
-      ),
+      value: Nuit.sombre
+          ? SystemUiOverlayStyle.light
+          : SystemUiOverlayStyle.dark,
       child: Scaffold(
-        backgroundColor: Colors.black,
+        backgroundColor: Nuit.fond,
         body: Stack(
           children: [
-            // ── Image plein écran avec zoom pinch ──────────────────────────
-            Positioned.fill(
-              child: InteractiveViewer(
-                minScale: 1.0,
-                maxScale: 5.0,
-                child: CachedNetworkImage(
-                  imageUrl: widget.imageUrl!,
-                  fit: BoxFit.contain,
-                  alignment: const Alignment(0, -0.4),
-                  width: double.infinity,
-                  height: double.infinity,
-                  progressIndicatorBuilder: (context, url, progress) {
-                    return Container(
-                      color: Colors.black,
-                      child: Center(
-                        child: CircularProgressIndicator(
-                          value: progress.progress,
-                          color: c.homeButtonPrimary,
-                          strokeWidth: 2,
-                        ),
-                      ),
-                    );
-                  },
-                  errorWidget: (context, url, error) => Container(
-                    color: Colors.black,
-                    child: const Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
+            const LueurNuit(),
+            SafeArea(
+              bottom: false,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _entete(context),
+                  Container(height: 0.5, color: Nuit.jaune),
+                  Expanded(
+                    child: ListView(
+                      padding: EdgeInsets.fromLTRB(20, 20, 20, basSysteme + 32),
                       children: [
-                        Icon(
-                          Icons.broken_image_outlined,
-                          color: Colors.white24,
-                          size: 56,
-                        ),
-                        SizedBox(height: 10),
+                        if (_avecImage)
+                          _image(context, largeur)
+                        else
+                          _bandeauSansImage(),
+                        const SizedBox(height: 22),
                         Text(
-                          'Image non disponible',
-                          style: TextStyle(color: Colors.white38, fontSize: 13),
+                          titre,
+                          style: Nuit.titre(22, couleur: Nuit.texte).copyWith(
+                            height: 1.25,
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: Container(
+                            width: 36,
+                            height: 3,
+                            decoration: BoxDecoration(
+                              color: Nuit.jaune,
+                              borderRadius: BorderRadius.circular(2),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 18),
+                        Container(
+                          padding: const EdgeInsets.all(18),
+                          decoration: BoxDecoration(
+                            color: Nuit.carte,
+                            borderRadius: BorderRadius.circular(18),
+                            border: Border.all(color: Nuit.bordure),
+                          ),
+                          child: SelectableText(
+                            description,
+                            style: Nuit.corps(
+                              15,
+                              poids: FontWeight.w400,
+                              couleur: Nuit.texteDoux,
+                            ).copyWith(height: 1.6),
+                          ),
                         ),
                       ],
                     ),
                   ),
-                ),
-              ),
-            ),
-
-            // ── Gradient bas ──────────────────────────────────────────────
-            Positioned(
-              bottom: 0,
-              left: 0,
-              right: 0,
-              height: 200,
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [
-                      Colors.transparent,
-                      Colors.black.withValues(alpha: 0.75),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-
-            // ── Panneau glissable ─────────────────────────────────────────
-            DraggableScrollableSheet(
-              controller: _sheetCtrl,
-              initialChildSize: 0.35,
-              minChildSize: 0.18,
-              maxChildSize: 0.62,
-              snap: true,
-              snapSizes: const [0.18, 0.62],
-              builder: (context, scrollController) {
-                return Container(
-                  decoration: BoxDecoration(
-                    color: c.homeCardBackground,
-                    borderRadius: const BorderRadius.vertical(
-                      top: Radius.circular(28),
-                    ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.35),
-                        blurRadius: 20,
-                        offset: const Offset(0, -4),
-                      ),
-                    ],
-                  ),
-                  child: ListView(
-                    controller: scrollController,
-                    padding: EdgeInsets.zero,
-                    children: [
-                      Center(
-                        child: Container(
-                          margin: const EdgeInsets.only(top: 12, bottom: 16),
-                          width: 40,
-                          height: 4,
-                          decoration: BoxDecoration(
-                            color: c.homeTextPrimary.withValues(alpha: 0.20),
-                            borderRadius: BorderRadius.circular(2),
-                          ),
-                        ),
-                      ),
-                      Padding(
-                        padding: EdgeInsets.symmetric(horizontal: sw * 0.06),
-                        child: Text(
-                          widget.titre,
-                          style: TextStyle(
-                            fontFamily: 'Lobster',
-                            fontSize: sw * 0.060,
-                            color: c.homeButtonPrimary,
-                            height: 1.2,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      Divider(
-                        height: 1,
-                        thickness: 0.8,
-                        indent: sw * 0.06,
-                        endIndent: sw * 0.06,
-                        color: c.homeTextPrimary.withValues(alpha: 0.10),
-                      ),
-                      const SizedBox(height: 16),
-                      Padding(
-                        padding: EdgeInsets.fromLTRB(
-                          sw * 0.06,
-                          0,
-                          sw * 0.06,
-                          bottomPad + 32,
-                        ),
-                        child: Text(
-                          widget.description,
-                          textAlign: TextAlign.justify,
-                          style: TextStyle(
-                            fontFamily: 'PlayfairDisplay',
-                            fontSize: sw * 0.040,
-                            height: 1.65,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                );
-              },
-            ),
-
-            // ── Bouton retour flottant ────────────────────────────────────
-            SafeArea(
-              child: Padding(
-                padding: const EdgeInsets.all(14),
-                child: GestureDetector(
-                  onTap: () => Navigator.pop(context),
-                  child: Container(
-                    width: 40,
-                    height: 40,
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.20),
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(
-                      Icons.arrow_back_ios_new_rounded,
-                      color: c.homeAccent,
-                      size: 18,
-                    ),
-                  ),
-                ),
+                ],
               ),
             ),
           ],
@@ -227,103 +108,174 @@ class _DetailsImagesState extends State<DetailsImages> {
     );
   }
 
-  // ── Page information texte seule ────────────────────────────────────────────
-  Widget _buildInfoPage(dynamic c, double sw, double bottomPad, double topPad) {
-    return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: const SystemUiOverlayStyle(
-        statusBarColor: Colors.transparent,
-        statusBarIconBrightness: Brightness.light,
+  Widget _entete(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 8, 16, 10),
+      child: Row(
+        children: [
+          IconButton(
+            onPressed: () => Navigator.pop(context),
+            icon: Icon(Icons.arrow_back_rounded, color: Nuit.bleuClair),
+          ),
+          const SizedBox(width: 4),
+          Container(
+            width: 5,
+            height: 5,
+            decoration: BoxDecoration(
+              color: Nuit.jaune,
+              shape: BoxShape.circle,
+            ),
+          ),
+          const SizedBox(width: 8),
+          Text('ACTUALITÉS & OFFRES', style: Nuit.mono(11, Nuit.etiquette)),
+        ],
       ),
-      child: Scaffold(
-        backgroundColor: c.homeBackground,
-        body: Stack(
-          children: [
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // ── En-tête coloré ────────────────────────────────────────
-                Container(
-                  width: double.infinity,
-                  padding: EdgeInsets.fromLTRB(
-                    sw * 0.06,
-                    topPad + 64,
-                    sw * 0.06,
-                    sw * 0.08,
+    );
+  }
+
+  Widget _image(BuildContext context, double largeur) {
+    return GestureDetector(
+      onTap: () => _ouvrirPleinEcran(context),
+      child: Hero(
+        tag: imageUrl!,
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(20),
+          child: Stack(
+            children: [
+              CachedNetworkImage(
+                imageUrl: imageUrl!,
+                width: double.infinity,
+                fit: BoxFit.fitWidth,
+                placeholder: (_, _) => Container(
+                  height: largeur * 0.6,
+                  color: Nuit.voile(0.06),
+                  alignment: Alignment.center,
+                  child: CircularProgressIndicator(
+                    color: Nuit.jaune,
+                    strokeWidth: 2,
                   ),
-                  decoration: BoxDecoration(color: c.authButtonDisabled),
+                ),
+                errorWidget: (_, _, _) => Container(
+                  height: largeur * 0.5,
+                  color: Nuit.voile(0.06),
+                  alignment: Alignment.center,
                   child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      // Container(
-                      //   padding: const EdgeInsets.all(14),
-                      //   decoration: BoxDecoration(
-                      //     color: Colors.white.withValues(alpha: 0.20),
-                      //     shape: BoxShape.circle,
-                      //   ),
-                      //   child: Icon(
-                      //     Icons.campaign_rounded,
-                      //     color: c.homeAccent,
-                      //     size: 32,
-                      //   ),
-                      // ),
-                      SizedBox(height: sw * 0.045),
-                      Center(
-                        child: Text(
-                          widget.titre,
-                          style: TextStyle(
-                            color: c.homeAccent,
-                            fontFamily: 'Lobster',
-                            fontSize: sw * 0.058,
-                            height: 1.2,
-                          ),
-                        ),
+                      Icon(
+                        Icons.broken_image_outlined,
+                        color: Nuit.etiquette,
+                        size: 40,
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        'Image non disponible',
+                        style: Nuit.corps(13, couleur: Nuit.etiquette),
                       ),
                     ],
                   ),
                 ),
-
-                // ── Corps scrollable ──────────────────────────────────────
-                Expanded(
-                  child: SingleChildScrollView(
-                    padding: EdgeInsets.fromLTRB(
-                      sw * 0.06,
-                      sw * 0.06,
-                      sw * 0.06,
-                      bottomPad + 32,
-                    ),
-                    child: Text(
-                      widget.description,
-                      textAlign: TextAlign.justify,
-                      style: TextStyle(
-                        fontFamily: 'PlayfairDisplay',
-                        fontSize: sw * 0.040,
-                        height: 1.65,
-                        color: c.homeTextPrimary,
-                      ),
-                    ),
+              ),
+              Positioned(
+                right: 10,
+                bottom: 10,
+                child: Container(
+                  padding: const EdgeInsets.all(7),
+                  decoration: BoxDecoration(
+                    color: Colors.black.withValues(alpha: 0.45),
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(
+                    Icons.zoom_out_map_rounded,
+                    color: Colors.white,
+                    size: 16,
                   ),
                 ),
-              ],
-            ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 
-            // ── Bouton retour ─────────────────────────────────────────────
+  Widget _bandeauSansImage() {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 26),
+      decoration: BoxDecoration(
+        color: Nuit.sombre ? Nuit.bleuMvst.withValues(alpha: 0.18) : Nuit.bleuMvst,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: Nuit.sombre
+              ? Nuit.bleuClair.withValues(alpha: 0.35)
+              : Colors.transparent,
+        ),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 54,
+            height: 54,
+            decoration: BoxDecoration(
+              color: Nuit.jaune,
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(
+              Icons.campaign_rounded,
+              color: Nuit.surJaune,
+              size: 28,
+            ),
+          ),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Text(
+              'Information MVST',
+              style: Nuit.titre(16, couleur: Colors.white),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Image en plein écran, zoomable, fermée par la croix ou un tap.
+class _ImagePleinEcran extends StatelessWidget {
+  const _ImagePleinEcran({required this.url});
+
+  final String url;
+
+  @override
+  Widget build(BuildContext context) {
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: Scaffold(
+        backgroundColor: Colors.black,
+        body: Stack(
+          children: [
+            Positioned.fill(
+              child: InteractiveViewer(
+                minScale: 1,
+                maxScale: 5,
+                child: Center(
+                  child: Hero(
+                    tag: url,
+                    child: CachedNetworkImage(imageUrl: url, fit: BoxFit.contain),
+                  ),
+                ),
+              ),
+            ),
             SafeArea(
-              child: Padding(
-                padding: const EdgeInsets.all(14),
-                child: GestureDetector(
-                  onTap: () => Navigator.pop(context),
-                  child: Container(
-                    width: 40,
-                    height: 40,
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.25),
-                      shape: BoxShape.circle,
+              child: Align(
+                alignment: Alignment.topRight,
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: IconButton.filled(
+                    style: IconButton.styleFrom(
+                      backgroundColor: Colors.white.withValues(alpha: 0.18),
                     ),
-                    child: Icon(
-                      Icons.arrow_back_ios_new_rounded,
-                      color: c.homeAccent,
-                      size: 18,
-                    ),
+                    onPressed: () => Navigator.pop(context),
+                    icon: const Icon(Icons.close_rounded, color: Colors.white),
                   ),
                 ),
               ),

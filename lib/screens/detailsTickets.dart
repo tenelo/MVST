@@ -504,8 +504,9 @@ class _DetailsTicketsState extends State<DetailsTickets> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Nuit.fond,
+      backgroundColor: Nuit.sombre ? Nuit.fond : const Color(0xFFD6DDE7),
       appBar: Nuit.barre(
+        couleurFond: Nuit.sombre ? Nuit.fond : const Color(0xFFD6DDE7),
         couleurIcones: widget.typeVoyage == 'vip' ? Nuit.jaune : Nuit.bleuClair,
         titre: const Text('Détails du ticket'),
         hauteur: MediaQuery.of(context).size.height * 0.06,

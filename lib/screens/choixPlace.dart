@@ -459,7 +459,7 @@ class _ChoixPlacesState extends State<ChoixPlaces> {
                                   borderRadius: const BorderRadius.all(
                                     Radius.circular(50),
                                   ),
-                                  color: Nuit.voile(0.05),
+                                  color: Nuit.voile(Nuit.sombre ? 0.09 : 0.05),
                                 ),
                                 child: Padding(
                                   padding: const EdgeInsets.only(top: 8.0),

@@ -26,24 +26,18 @@ const double _agrandissementVip = 1.10;
 Color get _vipOr => Nuit.jaune;
 const Color _vipNuit = Color(0xFF0F1E3A);
 const Color _vipChampagne = Color(0xFFF3DCA0);
-// Thème clair : libre bleu nuit, ma place ivoire à liseré or (inverse en sombre).
-Color get _vipSiege =>
-    Nuit.sombre ? const Color(0xFF1C2B47) : const Color(0xFF203A66);
-Color get _vipMaPlace => Nuit.sombre ? const Color(0xFFE9C46A) : Colors.white;
-Color get _vipSiegePris =>
-    Nuit.sombre ? const Color(0xFF2A2F3A) : const Color(0xFFE7E1D3);
-Color get _vipNumeroPris =>
-    Nuit.sombre ? const Color(0xFF6E7684) : const Color(0xFF9C937F);
-Color get _vipCoussinPris =>
-    Nuit.sombre ? const Color(0xFF3A404B) : const Color(0xFFEFEAE0);
-Color get _vipSiegeReserve =>
-    Nuit.sombre ? const Color(0xFF3C424C) : const Color(0xFFC9CDD3);
-Color get _vipCoussinReserve =>
-    Nuit.sombre ? const Color(0xFF4A515C) : const Color(0xFFDDE0E4);
+// Fauteuils : mêmes couleurs en clair et en sombre.
+const Color _vipSiege = Color(0xFF162A4F);
+const Color _vipMaPlace = Colors.white;
+const Color _vipSiegePris = Color(0xFFE7E1D3);
+const Color _vipNumeroPris = Color(0xFF9C937F);
+const Color _vipCoussinPris = Color(0xFFEFEAE0);
+const Color _vipSiegeReserve = Color(0xFFA7AEB8);
+const Color _vipCoussinReserve = Color(0xFFC2C7CF);
 Color get _vipAccoudoir => const Color(0xFFD4B160);
 Color get _vipChauffeur => const Color(0xFF3B4A63);
 Color get _vipFondCar =>
-    Nuit.sombre ? Nuit.voile(0.05) : const Color(0xFFFBF7EE);
+    Nuit.sombre ? Nuit.voile(0.09) : const Color(0xFFFBF7EE);
 
 class ChoixPlacesVip extends StatefulWidget {
   const ChoixPlacesVip({
@@ -636,14 +630,12 @@ class PlacesVip extends StatelessWidget {
         ? _vipNumeroPris
         : _vipChampagne;
     final Color couleurCoussin = isSelected
-        ? (Nuit.sombre ? _vipNuit : _vipAccoudoir)
+        ? _vipAccoudoir
         : isOccupied
         ? _vipCoussinPris
-        : (Nuit.sombre ? _vipAccoudoir : const Color(0xFFE9C46A));
-    // Liseré or : sur ma place en clair, sur les places libres en sombre.
-    final bool avecLisere = Nuit.sombre
-        ? !isSelected && !isOccupied
-        : isSelected;
+        : const Color(0xFFE9C46A);
+    // Liseré or sur ma place.
+    final bool avecLisere = isSelected;
 
     return GestureDetector(
       onTap: onTap,

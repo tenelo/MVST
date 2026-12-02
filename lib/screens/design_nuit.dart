@@ -106,8 +106,9 @@ class Nuit {
     List<Widget>? actions,
     double? hauteur,
     Color? couleurIcones,
+    Color? couleurFond,
   }) => AppBar(
-    backgroundColor: fond,
+    backgroundColor: couleurFond ?? fond,
     surfaceTintColor: Colors.transparent,
     elevation: 0,
     scrolledUnderElevation: 0,
@@ -480,7 +481,7 @@ class LegendePlaces extends StatelessWidget {
         children: [
           _item(libre, 'Libre'),
           _item(maPlace, 'Ma place'),
-          _item(prise, 'Prise'),
+          _item(prise, 'Occupée'),
           _item(reservee, 'Réservée'),
         ],
       ),
